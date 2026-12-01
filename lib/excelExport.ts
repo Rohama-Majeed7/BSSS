@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 import { SCHOOL_CLASSES, SCHOOL_INFO } from "./constants";
-import { formatClassLabel, calculateAge, getNetStudentFee, getFeeStatus, calcExamStats, calcTeacherNetPay } from "./utils";
+import { formatClassLabel, calculateAge, getFeeStatus, getStudentFeeOverview, calcExamStats, calcTeacherNetPay } from "./utils";
 
 export function export7SheetExcel(
   students: any[],
@@ -48,21 +48,24 @@ export function export7SheetExcel(
     }));
 
   // 3. Fee Ledger Sheet
-  const feeRows = students.map((s, i) => ({
-    Sr: i + 1,
-    "Admission No": s.admNo,
-    "Receipt No": s.receiptNo || `REC-${s.id}`,
-    "Student Name": s.name,
-    "Father Name": s.father,
-    Class: formatClassLabel(s.class),
-    "Base Fee (Rs.)": Number(s.fee),
-    "Adj (+/-)": Number(s.adj || 0),
-    "Net Fee (Rs.)": getNetStudentFee(s),
-    "Paid (Rs.)": Number(s.paid || 0),
-    "Balance (Rs.)": Math.max(0, getNetStudentFee(s) - Number(s.paid || 0)),
-    Method: s.payMethod || "Cash",
-    Status: getFeeStatus(s),
-  }));
+  const feeRows = students.map((s, i) => {
+    const { summary } = getStudentFeeOverview(s);
+    return {
+      Sr: i + 1,
+      "Admission No": s.admNo,
+      "Receipt No": s.receiptNo || `REC-${s.id}`,
+      "Student Name": s.name,
+      "Father Name": s.father,
+      Class: formatClassLabel(s.class),
+      "Monthly Base Fee (Rs.)": Number(s.fee),
+      "Total Charged All Months (Rs.)": summary.totalCharged,
+      "Total Paid (Rs.)": summary.totalPaid,
+      "Total Outstanding (Rs.)": summary.totalOutstanding,
+      "Advance Credit (Rs.)": summary.advanceBalance,
+      Method: s.payMethod || "Cash",
+      Status: getFeeStatus(s),
+    };
+  });
 
   // 4. Exam Results Sheet
   const resRows = examResults.map((r, i) => {
@@ -125,8 +128,8 @@ export function export7SheetExcel(
   const classSummaryRows = SCHOOL_CLASSES.map((cls) => {
     const list = students.filter((s) => s.class === cls);
     const act = list.filter((s) => s.status === "Active");
-    const col = act.reduce((sum, s) => sum + Number(s.paid || 0), 0);
-    const due = act.reduce((sum, s) => sum + Math.max(0, getNetStudentFee(s) - Number(s.paid || 0)), 0);
+    const col = act.reduce((sum, s) => sum + getStudentFeeOverview(s).summary.totalPaid, 0);
+    const due = act.reduce((sum, s) => sum + getStudentFeeOverview(s).summary.totalOutstanding, 0);
     const avg = act.length
       ? (act.reduce((acc, s) => acc + calculateAge(s.dob).years, 0) / act.length).toFixed(1) + " Yrs"
       : "N/A";

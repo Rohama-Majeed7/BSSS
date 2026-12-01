@@ -74,14 +74,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     <section className="tab-panel p-3 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
       {/* Top Filter Bar */}
       <div className="bg-white p-4 sm:p-5 rounded-3xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-        <div>
-          <h3 className="text-base sm:text-lg font-extrabold text-royal-900">
-            Daily Student Attendance &amp; Absent WhatsApp Alerts
-          </h3>
-          <p className="text-xs text-slate-500">
-            Click status pills to toggle Present, Absent, or Leave. Send immediate WhatsApp notices to parents.
-          </p>
-        </div>
+
         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <input
             type="date"

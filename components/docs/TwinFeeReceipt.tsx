@@ -2,26 +2,55 @@
 
 import React from "react";
 import { SCHOOL_INFO } from "@/lib/constants";
-import { formatClassLabel, getNetStudentFee, getFeeStatus } from "@/lib/utils";
+import { formatClassLabel, getNetStudentFee, getStudentFeeOverview } from "@/lib/utils";
 
 interface TwinFeeReceiptProps {
   student: any;
+  payment?: any;
+  billingMonth?: string;
   customLogo?: string;
   customSign?: string;
 }
 
 export const TwinFeeReceipt: React.FC<TwinFeeReceiptProps> = ({
   student,
+  payment,
+  billingMonth,
   customLogo,
   customSign,
 }) => {
   if (!student) return null;
 
-  const netFee = getNetStudentFee(student);
-  const paid = Number(student.paid || 0);
-  const due = Math.max(0, netFee - paid);
-  const feeSt = getFeeStatus(student);
+  const { summary, monthRecord, previousArrears } = getStudentFeeOverview(student, billingMonth);
   const clsLabel = formatClassLabel(student.class);
+
+  const receiptNo = payment?.receiptNo || student.receiptNo || `REC-${student.id}`;
+  const payDate =
+    payment?.payDate || student.payDate || new Date().toISOString().split("T")[0];
+  const payMethod = payment?.payMethod || student.payMethod || "Cash";
+  const remarks = payment?.payRemarks ?? student.payRemarks;
+
+  const paymentAllocations: Array<{ label: string; amount: number }> =
+    payment && Array.isArray(payment.allocations)
+      ? payment.allocations.map((a: any) => ({
+          label: a.monthlyFee?.billingMonth || a.billingMonth || "Monthly Fee",
+          amount: Number(a.amount || 0),
+        }))
+      : [];
+
+  const creditAdded = payment ? Number(payment.creditAmount || 0) : 0;
+
+  const monthFee = monthRecord
+    ? Number(monthRecord.netAmount || 0)
+    : getNetStudentFee(student);
+  const monthLabel = monthRecord?.billingMonth || billingMonth || "Current Month";
+  const amountReceived = payment
+    ? Number(payment.amount || 0)
+    : monthRecord
+      ? Number(monthRecord.paidAmount || 0)
+      : summary.totalPaid;
+  const totalDue = summary.totalOutstanding;
+  const advanceBalance = summary.advanceBalance;
 
   const renderHalfReceipt = (copyTitle: string) => (
     <div className="w-full sm:w-1/2 print:!w-1/2 p-3 sm:p-4 bg-white border border-slate-300 rounded-xl relative space-y-2 text-slate-800 text-[11px] doc-watermark">
@@ -48,7 +77,7 @@ export const TwinFeeReceipt: React.FC<TwinFeeReceiptProps> = ({
             {copyTitle}
           </span>
           <span className="font-mono font-bold text-slate-600 text-[10px]">
-            Receipt: {student.receiptNo || `REC-${student.id}`}
+            Receipt: {receiptNo}
           </span>
         </div>
       </div>
@@ -68,10 +97,10 @@ export const TwinFeeReceipt: React.FC<TwinFeeReceiptProps> = ({
           <strong>Class:</strong> {clsLabel}
         </p>
         <p>
-          <strong>Date:</strong> {student.payDate || new Date().toISOString().split("T")[0]}
+          <strong>Date:</strong> {payDate}
         </p>
         <p>
-          <strong>Method:</strong> {student.payMethod || "Cash"}
+          <strong>Method:</strong> {payMethod}
         </p>
       </div>
 
@@ -84,43 +113,84 @@ export const TwinFeeReceipt: React.FC<TwinFeeReceiptProps> = ({
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td className="p-1 border border-slate-300">Monthly Tuition Fee</td>
+          {payment ? (
+            <>
+              {paymentAllocations.map((alloc, i) => (
+                <tr key={i}>
+                  <td className="p-1 border border-slate-300">
+                    Allocated → {alloc.label}
+                  </td>
+                  <td className="p-1 border border-slate-300 text-right">
+                    {alloc.amount.toLocaleString()}
+                  </td>
+                </tr>
+              ))}
+              {creditAdded > 0 && (
+                <tr className="bg-sky-50/70 text-sky-900">
+                  <td className="p-1 border border-slate-300">
+                    Advance / Credit Balance Added
+                  </td>
+                  <td className="p-1 border border-slate-300 text-right">
+                    {creditAdded.toLocaleString()}
+                  </td>
+                </tr>
+              )}
+              <tr className="font-extrabold text-emerald-800 bg-emerald-50/60">
+                <td className="p-1 border border-slate-300">Amount Received</td>
+                <td className="p-1 border border-slate-300 text-right">
+                  {amountReceived.toLocaleString()}
+                </td>
+              </tr>
+            </>
+          ) : (
+            <>
+              <tr>
+                <td className="p-1 border border-slate-300">{monthLabel} Tuition Fee</td>
+                <td className="p-1 border border-slate-300 text-right">
+                  {monthFee.toLocaleString()}
+                </td>
+              </tr>
+              {previousArrears > 0 && (
+                <tr>
+                  <td className="p-1 border border-slate-300">Previous Unpaid Arrears</td>
+                  <td className="p-1 border border-slate-300 text-right">
+                    {previousArrears.toLocaleString()}
+                  </td>
+                </tr>
+              )}
+              <tr className="font-bold bg-slate-50">
+                <td className="p-1 border border-slate-300">Total Charged (All Months)</td>
+                <td className="p-1 border border-slate-300 text-right">
+                  {summary.totalCharged.toLocaleString()}
+                </td>
+              </tr>
+              <tr className="font-extrabold text-emerald-800 bg-emerald-50/60">
+                <td className="p-1 border border-slate-300">Total Paid</td>
+                <td className="p-1 border border-slate-300 text-right">
+                  {summary.totalPaid.toLocaleString()}
+                </td>
+              </tr>
+            </>
+          )}
+          <tr className="font-extrabold text-rose-700 bg-rose-50/60">
+            <td className="p-1 border border-slate-300">Total Remaining Balance</td>
             <td className="p-1 border border-slate-300 text-right">
-              {Number(student.fee).toLocaleString()}
+              {totalDue.toLocaleString()}
             </td>
           </tr>
-          {Number(student.adj || 0) !== 0 && (
-            <tr>
-              <td className="p-1 border border-slate-300">Adjustment (Discount / Fine)</td>
+          {advanceBalance > 0 && (
+            <tr className="font-extrabold text-sky-900 bg-sky-50/70">
+              <td className="p-1 border border-slate-300">Advance Credit Available</td>
               <td className="p-1 border border-slate-300 text-right">
-                {Number(student.adj) > 0 ? `+${student.adj}` : student.adj}
+                {advanceBalance.toLocaleString()}
               </td>
             </tr>
           )}
-          <tr className="font-bold bg-slate-50">
-            <td className="p-1 border border-slate-300">Net Payable Fee</td>
-            <td className="p-1 border border-slate-300 text-right">
-              {netFee.toLocaleString()}
-            </td>
-          </tr>
-          <tr className="font-extrabold text-emerald-800 bg-emerald-50/60">
-            <td className="p-1 border border-slate-300">Amount Received</td>
-            <td className="p-1 border border-slate-300 text-right">
-              {paid.toLocaleString()}
-            </td>
-          </tr>
-          <tr className="font-extrabold text-rose-700 bg-rose-50/60">
-            <td className="p-1 border border-slate-300">Remaining Balance</td>
-            <td className="p-1 border border-slate-300 text-right">
-              {due.toLocaleString()}
-            </td>
-          </tr>
         </tbody>
       </table>
 
-      {student.payRemarks && (
-        <p className="text-[9px] text-slate-500 italic">Remarks: {student.payRemarks}</p>
+      {remarks && (
+        <p className="text-[9px] text-slate-500 italic">Remarks: {remarks}</p>
       )}
 
       {/* Signatures */}

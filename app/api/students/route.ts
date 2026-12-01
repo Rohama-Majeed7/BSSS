@@ -10,6 +10,11 @@ import {
   isExternalOrDataUrl,
   validatePhotoKeyForSave,
 } from "@/lib/storage";
+import {
+  attachFeeLedgersToStudents,
+  ensureCurrentMonthFeeForStudent,
+  ensureCurrentMonthFees,
+} from "@/lib/fees";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +24,8 @@ export async function GET() {
     if (!session?.user) {
       return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
     }
+
+    await ensureCurrentMonthFees();
 
     const students = await prisma.student.findMany({
       orderBy: { id: "desc" },
@@ -31,9 +38,11 @@ export async function GET() {
       }))
     );
 
+    const enrichedStudents = await attachFeeLedgersToStudents(studentsWithPhotos);
+
     return NextResponse.json({
       ok: true,
-      students: studentsWithPhotos,
+      students: enrichedStudents,
     });
   } catch (err: any) {
     logApiError("GET /api/students", err);
@@ -94,7 +103,16 @@ export async function POST(req: Request) {
     const existingStudent = studentId
       ? await prisma.student.findUnique({
           where: { id: studentId },
-          select: { id: true, photo: true },
+          select: {
+            id: true,
+            photo: true,
+            receiptNo: true,
+            adj: true,
+            paid: true,
+            payDate: true,
+            payMethod: true,
+            payRemarks: true,
+          },
         })
       : null;
 
@@ -124,7 +142,10 @@ export async function POST(req: Request) {
 
     const payload = {
       admNo: String(admNo).trim(),
-      receiptNo: receiptNo || `REC-${String(Date.now()).slice(-4)}`,
+      receiptNo:
+        receiptNo !== undefined
+          ? receiptNo || `REC-${String(Date.now()).slice(-4)}`
+          : existingStudent?.receiptNo || `REC-${String(Date.now()).slice(-4)}`,
       name: String(name).trim(),
       father: String(father).trim(),
       fatherCnic: fatherCnic || "",
@@ -134,11 +155,13 @@ export async function POST(req: Request) {
       bform: bform || "",
       phone: phone || "",
       fee: Number(fee || 0),
-      adj: Number(adj || 0),
-      paid: Number(paid || 0),
-      payDate: payDate || "",
-      payMethod: payMethod || "Cash",
-      payRemarks: payRemarks || "",
+      adj: adj !== undefined ? Number(adj || 0) : Number(existingStudent?.adj || 0),
+      paid: paid !== undefined ? Number(paid || 0) : Number(existingStudent?.paid || 0),
+      payDate: payDate !== undefined ? payDate || "" : existingStudent?.payDate || "",
+      payMethod:
+        payMethod !== undefined ? payMethod || "Cash" : existingStudent?.payMethod || "Cash",
+      payRemarks:
+        payRemarks !== undefined ? payRemarks || "" : existingStudent?.payRemarks || "",
       address: address || "",
       status: status || "Active",
       admClass: admClass || studentClass,
@@ -179,12 +202,20 @@ export async function POST(req: Request) {
       student = await prisma.student.create({ data: payload });
     }
 
-    return NextResponse.json({
-      ok: true,
-      student: {
+    if (student.status === "Active") {
+      await ensureCurrentMonthFeeForStudent(student.id);
+    }
+
+    const [enrichedStudent] = await attachFeeLedgersToStudents([
+      {
         ...student,
         photoUrl: await getStudentPhotoUrl(student.photo),
       },
+    ]);
+
+    return NextResponse.json({
+      ok: true,
+      student: enrichedStudent,
     });
   } catch (err: any) {
     logApiError("POST /api/students", err);

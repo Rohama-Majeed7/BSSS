@@ -8,8 +8,8 @@ import { SCHOOL_CLASSES } from "@/lib/constants";
 import {
   formatClassLabel,
   calculateAge,
-  getNetStudentFee,
   getFeeStatus,
+  getStudentFeeOverview,
   buildWhatsAppURL,
   buildStudentIDCardWhatsAppMsg,
 } from "@/lib/utils";
@@ -62,8 +62,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const renderStudentRow = (s: any) => {
     const ageObj = calculateAge(s.dob);
     const feeSt = getFeeStatus(s);
-    const netFee = getNetStudentFee(s);
-    const due = Math.max(0, netFee - Number(s.paid || 0));
+    const { summary } = getStudentFeeOverview(s);
+    const monthlyBaseFee = Number(s.fee || 0);
+    const due = summary.totalOutstanding;
     const clsLabel = formatClassLabel(s.class);
 
     const waMsg = `Assalam-o-Alaikum Respected ${s.father}, this is a message from ${SCHOOL_INFO.name} (EMIS: ${SCHOOL_INFO.emis}), Muzaffargarh regarding your child ${s.name} (${clsLabel}, Adm #${s.admNo}).`;
@@ -168,9 +169,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
         <td className="p-3">
           <div className="font-extrabold text-slate-900">
-            Rs. {netFee.toLocaleString()}
+            Rs. {monthlyBaseFee.toLocaleString()}/mo
           </div>
           <div className="mt-1">{feeBadge}</div>
+          {summary.advanceBalance > 0 && (
+            <div className="text-[10px] font-bold text-sky-700 mt-0.5">
+              Advance Rs. {summary.advanceBalance.toLocaleString()}
+            </div>
+          )}
         </td>
 
         <td className="p-3 text-right">
@@ -224,14 +230,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     <section className="tab-panel p-3 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
       {/* Top Filter & Search Bar */}
       <div className="bg-white p-4 sm:p-5 rounded-3xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 sm:gap-4">
-        <div>
-          <h3 className="text-base sm:text-lg font-extrabold text-royal-900">
-            Students Directory (Nursery, Prep &amp; Class 1–12)
-          </h3>
-          <p className="text-xs text-slate-500">
-            Manual Admission Numbers, Father CNIC, B-Form, DOB, Age &amp; WhatsApp reminders.
-          </p>
-        </div>
+
         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <input
             type="text"
@@ -265,16 +264,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             type="button"
             aria-pressed={groupByClass}
             onClick={() => setGroupByClass((prev) => !prev)}
-            className={`px-3 py-2 rounded-xl text-xs font-bold border transition touch-manipulation whitespace-nowrap flex items-center gap-1.5 ${
-              groupByClass
+            className={`px-3 py-2 rounded-xl text-xs font-bold border transition touch-manipulation whitespace-nowrap flex items-center gap-1.5 ${groupByClass
                 ? "bg-royal-800 text-white border-royal-800 shadow-sm"
                 : "bg-sky-50 hover:bg-sky-100 text-royal-900 border-sky-200"
-            }`}
+              }`}
           >
             <span
-              className={`w-2 h-2 rounded-full ${
-                groupByClass ? "bg-gold-400" : "bg-royal-400"
-              }`}
+              className={`w-2 h-2 rounded-full ${groupByClass ? "bg-gold-400" : "bg-royal-400"
+                }`}
             />
             <span>Group by Class</span>
           </button>

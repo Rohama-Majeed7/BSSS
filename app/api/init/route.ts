@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { handlePrismaError, logApiError } from "@/lib/prismaError";
 import { getStudentPhotoUrl, getTeacherPhotoUrl } from "@/lib/storage";
+import { attachFeeLedgersToStudents, ensureCurrentMonthFees } from "@/lib/fees";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,9 @@ export async function GET() {
       );
     }
 
+    // Automatically and idempotently ensure monthly fee records exist up to the current month
+    const feeGeneration = await ensureCurrentMonthFees();
+
     const [students, teachers, examResults, attendanceRecords, feePayments, setting] =
       await Promise.all([
         prisma.student.findMany({ orderBy: { id: "desc" } }),
@@ -26,7 +30,21 @@ export async function GET() {
           include: { student: { select: { name: true, admNo: true, class: true, father: true } } },
         }),
         prisma.studentAttendance.findMany(),
-        prisma.feePayment.findMany({ orderBy: { id: "desc" }, take: 100 }),
+        prisma.feePayment.findMany({
+          where: { isLegacySuperseded: false },
+          orderBy: [{ payDate: "desc" }, { id: "desc" }],
+          take: 200,
+          include: {
+            allocations: {
+              include: {
+                monthlyFee: {
+                  select: { id: true, year: true, month: true, billingMonth: true, status: true },
+                },
+              },
+              orderBy: { id: "asc" },
+            },
+          },
+        }),
         prisma.schoolSetting.findFirst(),
       ]);
 
@@ -34,6 +52,8 @@ export async function GET() {
       Promise.all(students.map(async (s) => ({ ...s, photoUrl: await getStudentPhotoUrl(s.photo) }))),
       Promise.all(teachers.map(async (t) => ({ ...t, photoUrl: await getTeacherPhotoUrl(t.photo) }))),
     ]);
+
+    const enrichedStudents = await attachFeeLedgersToStudents(studentsWithPhotos);
 
     const attendanceMap: Record<string, Record<string, string>> = {};
     for (const att of attendanceRecords) {
@@ -44,8 +64,9 @@ export async function GET() {
     return NextResponse.json({
       ok: true,
       hasDbData: students.length > 0 || teachers.length > 0,
+      feeGeneration,
       data: {
-        students: studentsWithPhotos,
+        students: enrichedStudents,
         teachers: teachersWithPhotos,
         examResults,
         attendanceMap,

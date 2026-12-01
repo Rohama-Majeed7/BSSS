@@ -102,14 +102,7 @@ export const IDCardStudioView: React.FC<IDCardStudioViewProps> = ({
     <section className="tab-panel p-4 sm:p-8 space-y-6">
       {/* Top Filter Bar */}
       <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-4">
-        <div>
-          <h3 className="text-lg font-extrabold text-royal-900">
-            Student &amp; Faculty ID Card Studio
-          </h3>
-          <p className="text-xs text-slate-500">
-            High-resolution portrait ID badges with photo preview or name initials, circular crest, barcodes &amp; Principal signature.
-          </p>
-        </div>
+
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="text"

@@ -3,7 +3,7 @@
 import React from "react";
 import Icon from "../ui/Icon";
 import { SCHOOL_INFO, SCHOOL_CLASSES } from "@/lib/constants";
-import { formatClassLabel, calculateAge, getNetStudentFee } from "@/lib/utils";
+import { formatClassLabel, calculateAge, getStudentFeeOverview } from "@/lib/utils";
 
 interface DashboardViewProps {
   students: any[];
@@ -49,14 +49,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       : 0;
 
   const totalFeeExpected = activeStudents.reduce(
-    (sum, s) => sum + getNetStudentFee(s),
+    (sum, s) => sum + getStudentFeeOverview(s).summary.totalCharged,
     0
   );
   const totalFeeCollected = activeStudents.reduce(
-    (sum, s) => sum + Number(s.paid || 0),
+    (sum, s) => sum + getStudentFeeOverview(s).summary.totalPaid,
     0
   );
-  const totalFeePending = Math.max(0, totalFeeExpected - totalFeeCollected);
+  const totalFeePending = activeStudents.reduce(
+    (sum, s) => sum + getStudentFeeOverview(s).summary.totalOutstanding,
+    0
+  );
   const feeRate =
     totalFeeExpected > 0
       ? Math.round((totalFeeCollected / totalFeeExpected) * 100)
@@ -76,9 +79,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const avgStudentAge = activeStudents.length
     ? (
-        activeStudents.reduce((acc, s) => acc + calculateAge(s.dob).years, 0) /
-        activeStudents.length
-      ).toFixed(1)
+      activeStudents.reduce((acc, s) => acc + calculateAge(s.dob).years, 0) /
+      activeStudents.length
+    ).toFixed(1)
     : "0";
 
   return (
@@ -322,12 +325,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   const act = list.filter((s) => s.status === "Active");
                   const left = list.filter((s) => s.status === "Left");
                   const collected = act.reduce(
-                    (sum, s) => sum + Number(s.paid || 0),
+                    (sum, s) => sum + getStudentFeeOverview(s).summary.totalPaid,
                     0
                   );
                   const due = act.reduce(
-                    (sum, s) =>
-                      sum + Math.max(0, getNetStudentFee(s) - Number(s.paid || 0)),
+                    (sum, s) => sum + getStudentFeeOverview(s).summary.totalOutstanding,
                     0
                   );
                   let pres = 0;
@@ -339,11 +341,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   });
                   const avgAge = act.length
                     ? (
-                        act.reduce(
-                          (acc, s) => acc + calculateAge(s.dob).years,
-                          0
-                        ) / act.length
-                      ).toFixed(1) + " Yrs"
+                      act.reduce(
+                        (acc, s) => acc + calculateAge(s.dob).years,
+                        0
+                      ) / act.length
+                    ).toFixed(1) + " Yrs"
                     : "—";
 
                   return (
@@ -365,9 +367,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         Rs. {collected.toLocaleString()}
                       </td>
                       <td
-                        className={`p-2.5 text-right font-bold ${
-                          due > 0 ? "text-rose-600" : "text-slate-400"
-                        }`}
+                        className={`p-2.5 text-right font-bold ${due > 0 ? "text-rose-600" : "text-slate-400"
+                          }`}
                       >
                         Rs. {due.toLocaleString()}
                       </td>

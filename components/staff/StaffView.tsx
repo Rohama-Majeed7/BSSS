@@ -31,12 +31,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
     <section className="tab-panel p-3 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
       {/* Top Header */}
       <div className="bg-white p-4 sm:p-5 rounded-3xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 sm:gap-4">
-        <div>
-          <h3 className="text-base sm:text-lg font-extrabold text-royal-900">Faculty &amp; Payroll Management</h3>
-          <p className="text-xs text-slate-500">
-            Teaching staff directory, designations, CNIC, daily attendance, allowances, deductions &amp; net salary slips.
-          </p>
-        </div>
+
         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <button
             type="button"

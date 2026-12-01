@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { MonthlyFeeRecord, StudentFeeSummary } from "@/lib/fee-calc";
 
 export interface StudentRecord {
   id: number;
@@ -15,6 +16,7 @@ export interface StudentRecord {
   fee: number;
   adj?: number;
   paid?: number;
+  advanceBalance?: number;
   payDate?: string | null;
   payMethod?: string | null;
   payRemarks?: string | null;
@@ -28,6 +30,9 @@ export interface StudentRecord {
   leaveReason?: string | null;
   photo?: string | null;
   photoUrl?: string | null;
+  monthlyFees?: MonthlyFeeRecord[];
+  feePayments?: any[];
+  feeSummary?: StudentFeeSummary;
   createdAt?: string;
   updatedAt?: string;
 }

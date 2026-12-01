@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { formatClassLabel, getNetStudentFee } from "@/lib/utils";
+import React, { useState, useEffect, useMemo } from "react";
+import { formatClassLabel, getStudentFeeOverview } from "@/lib/utils";
+import { previewFifoAllocation } from "@/lib/fee-calc";
 
 interface PaymentModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSavePayment: (paymentData: any) => Promise<void> | void;
   student?: any;
+  selectedBillingMonth?: string;
 }
 
 export const PaymentModal: React.FC<PaymentModalProps> = ({
@@ -15,6 +17,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   onClose,
   onSavePayment,
   student,
+  selectedBillingMonth,
 }) => {
   const [amount, setAmount] = useState<number>(0);
   const [adj, setAdj] = useState<number>(0);
@@ -24,18 +27,44 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
+  const overview = useMemo(
+    () => (student ? getStudentFeeOverview(student, selectedBillingMonth) : null),
+    [student, selectedBillingMonth]
+  );
+
+  const pendingMonths = useMemo(() => {
+    if (!overview) return [];
+    return overview.monthlyFees.filter((m) => Number(m.remainingAmount || 0) > 0);
+  }, [overview]);
+
   useEffect(() => {
-    if (student) {
-      setAdj(Number(student.adj || 0));
-      setAmount(getNetStudentFee(student));
+    if (student && isOpen) {
+      const ov = getStudentFeeOverview(student, selectedBillingMonth);
+      const defaultAmt =
+        ov.summary.totalOutstanding > 0
+          ? ov.summary.totalOutstanding
+          : Number(student.fee || 0);
+      setAdj(0);
+      setAmount(defaultAmt);
       setDate(new Date().toISOString().split("T")[0]);
       setMethod(student.payMethod || "Cash");
-      setRemarks(student.payRemarks || "Paid in full");
+      setRemarks("");
       setSubmitError("");
     }
-  }, [student, isOpen]);
+  }, [student, isOpen, selectedBillingMonth]);
 
-  if (!isOpen || !student) return null;
+  const preview = useMemo(() => {
+    if (!overview) return null;
+    return previewFifoAllocation(
+      overview.monthlyFees,
+      amount,
+      overview.summary.advanceBalance,
+      adj,
+      selectedBillingMonth
+    );
+  }, [overview, amount, adj, selectedBillingMonth]);
+
+  if (!isOpen || !student || !overview) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,6 +74,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     try {
       await onSavePayment({
         studentId: student.id,
+        billingMonth: selectedBillingMonth,
         amount,
         adj,
         date,
@@ -60,8 +90,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200">
+    <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-200 my-6 max-h-[92vh] overflow-y-auto">
         <div className="flex justify-between items-center mb-4 border-b border-slate-100 pb-3">
           <h3 className="text-lg font-extrabold text-royal-900">Record Fee Collection</h3>
           <button
@@ -82,14 +112,68 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs sm:text-sm">
-          <div className="p-3 bg-royal-50 rounded-2xl border border-royal-100">
+          {/* Student Banner */}
+          <div className="p-3.5 bg-royal-50 rounded-2xl border border-royal-100 space-y-1.5">
             <p className="font-extrabold text-royal-900">
               {student.name} ({formatClassLabel(student.class)}, Adm #{student.admNo})
             </p>
-            <p className="text-xs text-slate-600 mt-0.5">
-              Father: {student.father} • Base Fee: Rs. {Number(student.fee).toLocaleString()}
+            <p className="text-xs text-slate-600">
+              Father: {student.father} • Monthly Fee: Rs. {Number(student.fee).toLocaleString()}
             </p>
+            <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-bold">
+              <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800">
+                Total Due: Rs. {overview.summary.totalOutstanding.toLocaleString()}
+              </span>
+              {overview.summary.advanceBalance > 0 && (
+                <span className="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">
+                  Advance Credit: Rs. {overview.summary.advanceBalance.toLocaleString()}
+                </span>
+              )}
+            </div>
           </div>
+
+          {/* Pending Months List */}
+          {pendingMonths.length > 0 && (
+            <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-extrabold uppercase text-slate-600">
+                  Outstanding Months (Oldest Paid First)
+                </span>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setAmount(Number(pendingMonths[0].remainingAmount || 0))}
+                    className="px-2 py-0.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[10px] font-bold text-royal-800"
+                  >
+                    Oldest (Rs. {Number(pendingMonths[0].remainingAmount).toLocaleString()})
+                  </button>
+                  {pendingMonths.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setAmount(overview.summary.totalOutstanding)}
+                      className="px-2 py-0.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[10px] font-bold text-emerald-700"
+                    >
+                      All Due (Rs. {overview.summary.totalOutstanding.toLocaleString()})
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {pendingMonths.map((mf) => (
+                  <span
+                    key={mf.id}
+                    className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700"
+                  >
+                    {mf.billingMonth}:{" "}
+                    <strong className="text-rose-600">
+                      Rs. {Number(mf.remainingAmount).toLocaleString()}
+                    </strong>{" "}
+                    <span className="text-[10px] text-slate-400">({mf.status})</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -98,6 +182,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 type="number"
                 required
                 min={0}
+                step="any"
                 value={amount}
                 onChange={(e) => setAmount(Number(e.target.value))}
                 disabled={isSubmitting}
@@ -105,9 +190,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Fee Adjust (+/-)</label>
+              <label className="block font-bold text-slate-700 mb-1">
+                Month Adjust (+/-)
+              </label>
               <input
                 type="number"
+                step="any"
                 value={adj}
                 onChange={(e) => setAdj(Number(e.target.value))}
                 placeholder="Discount / Fine"
@@ -156,6 +244,56 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-royal-500 disabled:bg-slate-50"
             />
           </div>
+
+          {/* Live FIFO Allocation Preview */}
+          {preview && (amount > 0 || adj !== 0) && (
+            <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-1.5 text-xs">
+              <div className="font-extrabold text-emerald-900 text-[11px] uppercase">
+                Automatic Month-Wise Allocation Preview
+              </div>
+              {preview.items
+                .filter((it) => it.allocatedNow > 0 || adj !== 0)
+                .map((it) => (
+                  <div
+                    key={it.monthlyFeeId}
+                    className="flex items-center justify-between text-[11px]"
+                  >
+                    <span className="font-semibold text-slate-700">{it.billingMonth}</span>
+                    <span className="font-bold text-emerald-800">
+                      +Rs. {it.allocatedNow.toLocaleString()} →{" "}
+                      <span
+                        className={
+                          it.statusAfter === "PAID"
+                            ? "text-emerald-700"
+                            : it.statusAfter === "PARTIAL"
+                              ? "text-amber-700"
+                              : "text-rose-700"
+                        }
+                      >
+                        {it.statusAfter}
+                      </span>
+                      {it.remainingAfter > 0
+                        ? ` (Rs. ${it.remainingAfter.toLocaleString()} left)`
+                        : ""}
+                    </span>
+                  </div>
+                ))}
+              {preview.creditAdded > 0 && (
+                <div className="flex items-center justify-between text-[11px] pt-1 border-t border-emerald-200">
+                  <span className="font-bold text-sky-800">Advance / Credit Balance Added</span>
+                  <span className="font-extrabold text-sky-900">
+                    +Rs. {preview.creditAdded.toLocaleString()}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between text-[11px] pt-1 border-t border-emerald-200/80 font-bold text-slate-700">
+                <span>Remaining Balance After Payment:</span>
+                <span className={preview.projectedTotalOutstanding > 0 ? "text-rose-700" : "text-emerald-700"}>
+                  Rs. {preview.projectedTotalOutstanding.toLocaleString()}
+                </span>
+              </div>
+            </div>
+          )}
 
           <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
             <button

@@ -15,6 +15,7 @@ import ReportsView from "@/components/reports/ReportsView";
 
 import StudentModal from "@/components/students/StudentModal";
 import PaymentModal from "@/components/fees/PaymentModal";
+import StudentFeeHistoryModal from "@/components/fees/StudentFeeHistoryModal";
 import ResultModal from "@/components/exams/ResultModal";
 import StaffModal from "@/components/staff/StaffModal";
 import DocModal from "@/components/modals/DocModal";
@@ -54,6 +55,7 @@ import {
   deleteStudent,
   saveAttendance,
   recordFeePayment,
+  generateMonthlyFees,
   saveExamResult,
   deleteExamResult,
   saveStaff,
@@ -106,6 +108,10 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
 
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [payingStudent, setPayingStudent] = useState<any>(null);
+  const [paymentBillingMonth, setPaymentBillingMonth] = useState<string | undefined>(undefined);
+
+  const [isFeeHistoryModalOpen, setIsFeeHistoryModalOpen] = useState(false);
+  const [historyStudent, setHistoryStudent] = useState<any>(null);
 
   const [isResultModalOpen, setIsResultModalOpen] = useState(false);
   const [editingResult, setEditingResult] = useState<any>(null);
@@ -312,9 +318,9 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     }
 
     try {
-      await recordFeePayment({
+      const res = await recordFeePayment({
         studentId: data.studentId,
-        receiptNo: s.receiptNo || undefined,
+        billingMonth: data.billingMonth,
         amount: data.amount,
         adj: data.adj,
         payDate: data.date,
@@ -322,16 +328,19 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
         payRemarks: data.remarks,
       });
       await refreshAllData(false);
-      showToast("Payment recorded and saved to database!", "success");
+      showToast(
+        res.payment
+          ? "Payment recorded and allocated oldest-first!"
+          : "Fee adjustment applied successfully!",
+        "success"
+      );
       const updatedStudent = {
         ...s,
-        paid: data.amount,
-        adj: data.adj,
-        payDate: data.date,
-        payMethod: data.method,
-        payRemarks: data.remarks,
+        ...(res.student || {}),
+        monthlyFees: res.monthlyFees || s.monthlyFees,
+        feeSummary: res.feeSummary || s.feeSummary,
       };
-      handleViewFeeReceipt(updatedStudent);
+      handleViewFeeReceipt(updatedStudent, res.payment || undefined, data.billingMonth);
     } catch (err: any) {
       if (!err.message?.includes("Failed to record fee payment.")) {
         showToast(`Fee payment failed: ${err.message || "Could not reach the database."}`, "error");
@@ -340,17 +349,45 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     }
   };
 
+  // Monthly fee generation handler
+  const handleGenerateMonthFees = async (billingMonth: string) => {
+    try {
+      const res = await generateMonthlyFees({ billingMonth });
+      await refreshAllData(false);
+      if (res.generatedCount > 0 || res.settledFromAdvanceCount > 0) {
+        showToast(
+          `Generated ${res.generatedCount} fee record(s) for ${res.billingMonth}${
+            res.settledFromAdvanceCount > 0
+              ? ` (${res.settledFromAdvanceCount} settled from advance credit)`
+              : ""
+          }.`,
+          "success"
+        );
+      } else {
+        showToast(`All active student fees for ${res.billingMonth} are already generated.`, "info");
+      }
+    } catch (err: any) {
+      showToast(`Monthly fee generation failed: ${err?.message || "Database error."}`, "error");
+    }
+  };
+
   // Fee receipt preview handler
-  const handleViewFeeReceipt = (student: any) => {
+  const handleViewFeeReceipt = (student: any, payment?: any, billingMonth?: string) => {
     setDocModalTitle(`Fee Receipt — ${student.name} (Adm #${student.admNo})`);
     setDocModalContent(
-      <TwinFeeReceipt student={student} customLogo={customLogo} customSign={customSign} />
+      <TwinFeeReceipt
+        student={student}
+        payment={payment}
+        billingMonth={billingMonth}
+        customLogo={customLogo}
+        customSign={customSign}
+      />
     );
     setDocModalExtraButton(
       <a
         href={buildWhatsAppURL(
           student.phone,
-          buildFeeReceiptWhatsAppMsg(student)
+          buildFeeReceiptWhatsAppMsg(student, payment, billingMonth)
         )}
         target="_blank"
         rel="noopener noreferrer"
@@ -705,11 +742,17 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
           {activeTab === "fees" && (
             <FeesView
               students={students}
-              onOpenPaymentModal={(s) => {
+              onOpenPaymentModal={(s, billingMonth) => {
                 setPayingStudent(s);
+                setPaymentBillingMonth(billingMonth);
                 setIsPaymentModalOpen(true);
               }}
+              onOpenFeeHistoryModal={(s) => {
+                setHistoryStudent(s);
+                setIsFeeHistoryModalOpen(true);
+              }}
               onViewFeeReceipt={handleViewFeeReceipt}
+              onGenerateMonthFees={handleGenerateMonthFees}
               onPrintFeeRegister={handlePrintFeeRegister}
               onShowToast={showToast}
               feeReminderTemplate={feeReminderTemplate}
@@ -826,6 +869,20 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
         onClose={() => setIsPaymentModalOpen(false)}
         onSavePayment={handleSavePayment}
         student={payingStudent}
+        selectedBillingMonth={paymentBillingMonth}
+      />
+
+      {/* Student Fee History & Ledger Modal */}
+      <StudentFeeHistoryModal
+        isOpen={isFeeHistoryModalOpen}
+        onClose={() => setIsFeeHistoryModalOpen(false)}
+        student={historyStudent}
+        onOpenPaymentModal={(s) => {
+          setPayingStudent(s);
+          setPaymentBillingMonth(undefined);
+          setIsPaymentModalOpen(true);
+        }}
+        onViewPaymentReceipt={(s, payment) => handleViewFeeReceipt(s, payment)}
       />
 
       {/* Exam Marks Entry Modal */}

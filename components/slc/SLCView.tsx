@@ -150,14 +150,7 @@ export const SLCView: React.FC<SLCViewProps> = ({
     <section className="tab-panel p-4 sm:p-8 space-y-6">
       <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-6">
         {/* Header */}
-        <div className="pb-4 border-b border-slate-200">
-          <h3 className="text-lg font-extrabold text-royal-900">
-            School Leaving Certificate (SLC) Generator
-          </h3>
-          <p className="text-xs text-slate-500">
-            Select a student, customize Admission Class, Leaving Class, Leaving Date, Conduct &amp; Reason (defaults to &quot;School Change&quot;), save to record, and print official A4 SLC.
-          </p>
-        </div>
+
 
         {/* 3-Column Form Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs sm:text-sm">

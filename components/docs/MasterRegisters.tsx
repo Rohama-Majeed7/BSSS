@@ -2,8 +2,8 @@ import { SCHOOL_INFO, SCHOOL_CLASSES } from "@/lib/constants";
 import {
   formatClassLabel,
   calculateAge,
-  getNetStudentFee,
   getFeeStatus,
+  getStudentFeeOverview,
   calcExamStats,
   calcTeacherNetPay,
   esc,
@@ -98,9 +98,10 @@ export function buildFeeRegisterHTML(students: any[]): string {
   const rows = students
     .filter((s) => s.status === "Active")
     .map((s, i) => {
-      const net = getNetStudentFee(s);
-      const paid = Number(s.paid || 0);
-      const due = Math.max(0, net - paid);
+      const { summary } = getStudentFeeOverview(s);
+      const net = summary.totalCharged;
+      const paid = summary.totalPaid;
+      const due = summary.totalOutstanding;
       sumBase += net;
       sumPaid += paid;
       sumDue += due;
@@ -114,7 +115,11 @@ export function buildFeeRegisterHTML(students: any[]): string {
         <td style="padding:4px;text-align:right;">Rs. ${net.toLocaleString()}</td>
         <td style="padding:4px;text-align:right;color:#047857;font-weight:700;">Rs. ${paid.toLocaleString()}</td>
         <td style="padding:4px;text-align:right;color:#b91c1c;font-weight:700;">Rs. ${due.toLocaleString()}</td>
-        <td style="padding:4px;text-align:center;">${esc(getFeeStatus(s))}</td>
+        <td style="padding:4px;text-align:center;">${esc(getFeeStatus(s))}${
+          summary.advanceBalance > 0
+            ? ` (Adv Rs.${summary.advanceBalance.toLocaleString()})`
+            : ""
+        }</td>
       </tr>
     `;
     })
@@ -267,8 +272,9 @@ export function buildPayrollRegisterHTML(teachers: any[]): string {
 
 export function buildExecutiveSummaryHTML(students: any[], teachers: any[]): string {
   const act = students.filter((s) => s.status === "Active");
-  const totalFee = act.reduce((s, x) => s + getNetStudentFee(x), 0);
-  const totalCol = act.reduce((s, x) => s + Number(x.paid || 0), 0);
+  const totalFee = act.reduce((s, x) => s + getStudentFeeOverview(x).summary.totalCharged, 0);
+  const totalCol = act.reduce((s, x) => s + getStudentFeeOverview(x).summary.totalPaid, 0);
+  const totalDue = act.reduce((s, x) => s + getStudentFeeOverview(x).summary.totalOutstanding, 0);
   const totalPay = teachers.reduce((s, t) => s + calcTeacherNetPay(t).net, 0);
 
   return `
@@ -279,19 +285,16 @@ export function buildExecutiveSummaryHTML(students: any[], teachers: any[]): str
         <td style="padding:8px;font-weight:800;text-align:right;">${act.length}</td>
       </tr>
       <tr style="background:#f8fafc;">
-        <td style="padding:8px;font-weight:700;">Total Monthly Fee Expected</td>
+        <td style="padding:8px;font-weight:700;">Total Fees Charged (Including Carry-Forward)</td>
         <td style="padding:8px;font-weight:800;text-align:right;">Rs. ${totalFee.toLocaleString()}</td>
       </tr>
       <tr>
-        <td style="padding:8px;font-weight:700;">Total Monthly Fee Collected</td>
+        <td style="padding:8px;font-weight:700;">Total Fee Collected</td>
         <td style="padding:8px;font-weight:800;text-align:right;color:#047857;">Rs. ${totalCol.toLocaleString()}</td>
       </tr>
       <tr style="background:#f8fafc;">
         <td style="padding:8px;font-weight:700;">Pending Fee Dues</td>
-        <td style="padding:8px;font-weight:800;text-align:right;color:#b91c1c;">Rs. ${Math.max(
-    0,
-    totalFee - totalCol
-  ).toLocaleString()}</td>
+        <td style="padding:8px;font-weight:800;text-align:right;color:#b91c1c;">Rs. ${totalDue.toLocaleString()}</td>
       </tr>
       <tr>
         <td style="padding:8px;font-weight:700;">Total Faculty &amp; Staff</td>

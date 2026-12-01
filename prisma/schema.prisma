@@ -46,9 +46,13 @@ model Student {
   photo       String?  @db.Text // Base64 compressed image data URL
 
   // Relations
-  attendances StudentAttendance[]
-  feePayments FeePayment[]
-  examResults ExamResult[]
+  attendances    StudentAttendance[]
+  feePayments    FeePayment[]
+  monthlyFees    MonthlyFee[]
+  feeAllocations FeePaymentAllocation[]
+  examResults    ExamResult[]
+
+  advanceBalance Float @default(0) // Unallocated advance / credit balance from overpayments
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -72,20 +76,69 @@ model StudentAttendance {
 
 // Historical fee payment records for multi-month tracking
 model FeePayment {
-  id           Int      @id @default(autoincrement())
-  studentId    Int
-  student      Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  receiptNo    String   // e.g. "REC-2601"
-  billingMonth String   // e.g. "November 2026"
-  amount       Float    // Amount Paid
-  adj          Float    @default(0) // Adjustment
-  payDate      String   // Payment Date (YYYY-MM-DD)
-  payMethod    String   @default("Cash")
-  payRemarks   String?
-  createdAt    DateTime @default(now())
+  id                 Int      @id @default(autoincrement())
+  studentId          Int
+  student            Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  receiptNo          String   // e.g. "REC-2601"
+  billingMonth       String   // e.g. "November 2026"
+  amount             Float    // Amount Paid
+  adj                Float    @default(0) // Adjustment applied during transaction
+  allocatedAmount    Float    @default(0) // Total allocated across MonthlyFee records
+  creditAmount       Float    @default(0) // Remaining unallocated advance/credit from this payment
+  isLegacySuperseded Boolean  @default(false) // Preserves pre-migration overwrite attempts without double-counting
+  payDate            String   // Payment Date (YYYY-MM-DD)
+  payMethod          String   @default("Cash")
+  payRemarks         String?
+  createdAt          DateTime @default(now())
+
+  allocations FeePaymentAllocation[]
 
   @@index([studentId])
   @@index([billingMonth])
+}
+
+// Per-student per-month fee record supporting carry-forward balances
+model MonthlyFee {
+  id              Int      @id @default(autoincrement())
+  studentId       Int
+  student         Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  year            Int      // e.g. 2026
+  month           Int      // 1..12
+  billingMonth    String   // e.g. "November 2026"
+  baseFee         Float    @default(0) // Monthly tuition fee snapshot when generated
+  adj             Float    @default(0) // Month-specific adjustment (+/-)
+  netAmount       Float    @default(0) // max(0, baseFee + adj)
+  paidAmount      Float    @default(0) // Sum of allocated payments for this month
+  remainingAmount Float    @default(0) // max(0, netAmount - paidAmount)
+  status          String   @default("UNPAID") // "PAID" | "PARTIAL" | "UNPAID"
+  lastPayDate     String?  // Latest payment date allocated to this month (YYYY-MM-DD)
+  generatedAt     DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  allocations FeePaymentAllocation[]
+
+  @@unique([studentId, year, month])
+  @@index([year, month])
+  @@index([billingMonth])
+  @@index([status])
+}
+
+// Month-wise allocation linking each FeePayment to the MonthlyFee record(s) it settled
+model FeePaymentAllocation {
+  id           Int        @id @default(autoincrement())
+  paymentId    Int
+  payment      FeePayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  monthlyFeeId Int
+  monthlyFee   MonthlyFee @relation(fields: [monthlyFeeId], references: [id], onDelete: Cascade)
+  studentId    Int
+  student      Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  amount       Float      @default(0)
+  createdAt    DateTime   @default(now())
+
+  @@unique([paymentId, monthlyFeeId])
+  @@index([studentId])
+  @@index([paymentId])
+  @@index([monthlyFeeId])
 }
 
 // Exam results and Detailed Marks Certificate records

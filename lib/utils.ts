@@ -1,4 +1,11 @@
 import { SCHOOL_CLASSES, SchoolClass, SCHOOL_INFO } from "./constants";
+import {
+  computeStudentFeeSummary,
+  parseBillingMonth,
+  sortMonthlyFeesAsc,
+  type MonthlyFeeRecord,
+  type StudentFeeSummary,
+} from "./fee-calc";
 
 export function formatClassLabel(cls: string): string {
   const v = String(cls || "").trim();
@@ -82,12 +89,77 @@ export function getNetStudentFee(s: { fee: number; adj?: number }) {
   return Math.max(0, base + adj);
 }
 
-export function getFeeStatus(s: { fee: number; adj?: number; paid?: number }): "Paid" | "Partial" | "Unpaid" {
+export function getFeeStatus(s: {
+  fee: number;
+  adj?: number;
+  paid?: number;
+  monthlyFees?: MonthlyFeeRecord[];
+  feeSummary?: StudentFeeSummary;
+}): "Paid" | "Partial" | "Unpaid" {
+  if (s.feeSummary || (Array.isArray(s.monthlyFees) && s.monthlyFees.length > 0)) {
+    const summary =
+      s.feeSummary || computeStudentFeeSummary(s.monthlyFees || [], [], s);
+    if (summary.overallStatus === "PAID") return "Paid";
+    if (summary.overallStatus === "PARTIAL") return "Partial";
+    return "Unpaid";
+  }
   const net = getNetStudentFee(s);
   const paid = Number(s.paid || 0);
   if (paid >= net && net > 0) return "Paid";
   if (paid > 0) return "Partial";
   return "Unpaid";
+}
+
+export function normalizeFeeStatusLabel(status: string): "Paid" | "Partial" | "Unpaid" {
+  const up = String(status || "").toUpperCase();
+  if (up === "PAID") return "Paid";
+  if (up === "PARTIAL") return "Partial";
+  return "Unpaid";
+}
+
+export function getStudentFeeOverview(student: any, billingMonth?: string) {
+  const monthlyFees: MonthlyFeeRecord[] = Array.isArray(student?.monthlyFees)
+    ? sortMonthlyFeesAsc(student.monthlyFees)
+    : [];
+  const payments: any[] = Array.isArray(student?.feePayments) ? student.feePayments : [];
+  const summary: StudentFeeSummary =
+    student?.feeSummary ||
+    computeStudentFeeSummary(monthlyFees, payments, student);
+
+  let monthRecord: MonthlyFeeRecord | null = null;
+  let previousArrears = 0;
+
+  if (billingMonth && monthlyFees.length > 0) {
+    const parsed = parseBillingMonth(billingMonth);
+    monthRecord =
+      monthlyFees.find(
+        (m) =>
+          m.billingMonth === billingMonth ||
+          (parsed && m.year === parsed.year && m.month === parsed.month)
+      ) || null;
+
+    if (parsed) {
+      const targetOrd = parsed.year * 12 + parsed.month;
+      previousArrears = monthlyFees
+        .filter((m) => m.year * 12 + m.month < targetOrd)
+        .reduce((sum, m) => sum + Math.max(0, Number(m.remainingAmount || 0)), 0);
+    }
+  } else {
+    monthRecord = summary.currentMonthRecord;
+    if (monthRecord) {
+      const targetOrd = monthRecord.year * 12 + monthRecord.month;
+      previousArrears = monthlyFees
+        .filter((m) => m.year * 12 + m.month < targetOrd)
+        .reduce((sum, m) => sum + Math.max(0, Number(m.remainingAmount || 0)), 0);
+    }
+  }
+
+  return {
+    summary,
+    monthlyFees,
+    monthRecord,
+    previousArrears,
+  };
 }
 
 export function buildWhatsAppURL(rawPhone: string, message: string): string {
@@ -153,32 +225,69 @@ export function buildResultCardWhatsAppMsg(student: any, result: any): string {
     .join("\n");
 }
 
-export function buildFeeReceiptWhatsAppMsg(student: any): string {
-  const netFee = getNetStudentFee(student);
-  const paid = Number(student.paid || 0);
-  const due = Math.max(0, netFee - paid);
-  const status = getFeeStatus(student);
+export function buildFeeReceiptWhatsAppMsg(
+  student: any,
+  payment?: any,
+  billingMonth?: string
+): string {
+  const { summary, monthRecord, previousArrears } = getStudentFeeOverview(student, billingMonth);
   const clsLabel = formatClassLabel(student.class);
+
+  const paymentAllocLines =
+    payment && Array.isArray(payment.allocations) && payment.allocations.length > 0
+      ? payment.allocations.map(
+          (a: any) =>
+            `  ↳ ${a.monthlyFee?.billingMonth || a.billingMonth}: Rs. ${Number(
+              a.amount || 0
+            ).toLocaleString()}`
+        )
+      : [];
+
+  const receiptNo = payment?.receiptNo || student.receiptNo || `REC-${student.id}`;
+  const payDate = payment?.payDate || student.payDate || new Date().toISOString().split("T")[0];
+  const payMethod = payment?.payMethod || student.payMethod || "Cash";
+  const remarks = payment?.payRemarks || student.payRemarks;
+
+  const amountReceived = payment
+    ? Number(payment.amount || 0)
+    : monthRecord
+      ? Number(monthRecord.paidAmount || 0)
+      : summary.totalPaid;
+  const monthFee = monthRecord ? Number(monthRecord.netAmount || 0) : getNetStudentFee(student);
+  const monthLabel = monthRecord?.billingMonth || billingMonth || "Current Month";
+  const totalDue = summary.totalOutstanding;
+  const advance = summary.advanceBalance;
+  const statusUpper =
+    totalDue <= 0
+      ? "PAID ✅"
+      : summary.totalAllocated > 0
+        ? "PARTIAL ⚠️"
+        : "UNPAID ❌";
 
   return [
     `🧾 *${SCHOOL_INFO.nameUpper}*`,
     `💵 *OFFICIAL FEE PAYMENT RECEIPT*`,
     `━━━━━━━━━━━━━━━━━━━━━`,
-    `🧾 *Receipt No:* ${student.receiptNo || `REC-${student.id}`}`,
+    `🧾 *Receipt No:* ${receiptNo}`,
     `👤 *Student:* ${student.name}`,
     `🏷️ *Adm #:* ${student.admNo}`,
     `👨 *Father:* ${student.father}`,
     `🏫 *Class:* ${clsLabel}`,
-    `📅 *Payment Date:* ${student.payDate || new Date().toISOString().split("T")[0]}`,
-    `💳 *Payment Method:* ${student.payMethod || "Cash"}`,
+    `📅 *Payment Date:* ${payDate}`,
+    `💳 *Payment Method:* ${payMethod}`,
     `━━━━━━━━━━━━━━━━━━━━━`,
-    `• Monthly Tuition Fee: Rs. ${Number(student.fee).toLocaleString()}`,
-    Number(student.adj || 0) !== 0 ? `• Adjustment: Rs. ${student.adj}` : null,
-    `• Net Payable Fee: Rs. ${netFee.toLocaleString()}`,
-    `• Amount Paid: Rs. ${paid.toLocaleString()}`,
-    `• Remaining Balance: Rs. ${due.toLocaleString()}`,
-    `• Payment Status: ${status === "Paid" ? "PAID ✅" : status === "Partial" ? "PARTIAL ⚠️" : "UNPAID ❌"}`,
-    student.payRemarks ? `💬 *Remarks:* ${student.payRemarks}` : null,
+    `• ${monthLabel} Fee: Rs. ${monthFee.toLocaleString()}`,
+    previousArrears > 0 ? `• Previous Arrears: Rs. ${previousArrears.toLocaleString()}` : null,
+    `• Total Charged (All Months): Rs. ${summary.totalCharged.toLocaleString()}`,
+    `• ${payment ? "Amount Paid Now" : "Total Paid"}: Rs. ${amountReceived.toLocaleString()}`,
+    ...paymentAllocLines,
+    payment && Number(payment.creditAmount || 0) > 0
+      ? `  ↳ Added to Advance Credit: Rs. ${Number(payment.creditAmount).toLocaleString()}`
+      : null,
+    `• Total Outstanding Balance: Rs. ${totalDue.toLocaleString()}`,
+    advance > 0 ? `• Advance / Credit Balance: Rs. ${advance.toLocaleString()}` : null,
+    `• Overall Fee Status: ${statusUpper}`,
+    remarks ? `💬 *Remarks:* ${remarks}` : null,
     `━━━━━━━━━━━━━━━━━━━━━`,
     `Thank you for your payment. JazakAllah Khair!`,
     `🏫 EMIS: ${SCHOOL_INFO.emis}`,
