@@ -4,6 +4,7 @@ import {
   calculateAge,
   getFeeStatus,
   getStudentFeeOverview,
+  normalizeFeeStatusLabel,
   calcExamStats,
   calcTeacherNetPay,
   esc,
@@ -91,17 +92,52 @@ export function buildStudentRegisterHTML(students: any[]): string {
   `;
 }
 
-export function buildFeeRegisterHTML(students: any[]): string {
+export function buildFeeRegisterHTML(
+  students: any[],
+  filters?: { billingMonth?: string; classFilter?: string; statusFilter?: string }
+): string {
+  const billingMonth = filters?.billingMonth?.trim() || "";
+  const classFilter = filters?.classFilter?.trim() || "";
+  const statusFilter = filters?.statusFilter?.trim() || "";
+  const hasMonthFilter = Boolean(billingMonth);
+
+  const filteredStudents = students
+    .filter((s) => s.status === "Active")
+    .filter((s) => !classFilter || s.class === classFilter)
+    .filter((s) => {
+      if (!statusFilter) return true;
+      if (hasMonthFilter) {
+        const { monthRecord } = getStudentFeeOverview(s, billingMonth);
+        if (!monthRecord) return false;
+        return normalizeFeeStatusLabel(monthRecord.status) === statusFilter;
+      }
+      return getFeeStatus(s) === statusFilter;
+    });
+
   let sumBase = 0,
     sumPaid = 0,
     sumDue = 0;
-  const rows = students
-    .filter((s) => s.status === "Active")
+  const rows = filteredStudents
     .map((s, i) => {
-      const { summary } = getStudentFeeOverview(s);
-      const net = summary.totalCharged;
-      const paid = summary.totalPaid;
+      const overview = getStudentFeeOverview(s, billingMonth || undefined);
+      const { summary, monthRecord, previousArrears } = overview;
+      const net = hasMonthFilter
+        ? monthRecord
+          ? Number(monthRecord.netAmount || 0)
+          : Number(s.fee || 0)
+        : summary.totalCharged;
+      const paid = hasMonthFilter
+        ? monthRecord
+          ? Number(monthRecord.paidAmount || 0)
+          : 0
+        : summary.totalPaid;
       const due = summary.totalOutstanding;
+      const statusLabel = hasMonthFilter
+        ? monthRecord
+          ? monthRecord.status
+          : "NOT GENERATED"
+        : getFeeStatus(s);
+
       sumBase += net;
       sumPaid += paid;
       sumDue += due;
@@ -112,10 +148,14 @@ export function buildFeeRegisterHTML(students: any[]): string {
         <td style="padding:4px;font-weight:700;">${esc(s.name)}</td>
         <td style="padding:4px;">${esc(s.father)}</td>
         <td style="padding:4px;">${esc(formatClassLabel(s.class))}</td>
-        <td style="padding:4px;text-align:right;">Rs. ${net.toLocaleString()}</td>
+        <td style="padding:4px;text-align:right;">Rs. ${net.toLocaleString()}${
+          hasMonthFilter && previousArrears > 0
+            ? `<div style="font-size:7.5px;color:#b91c1c;">+ Arrears: Rs. ${previousArrears.toLocaleString()}</div>`
+            : ""
+        }</td>
         <td style="padding:4px;text-align:right;color:#047857;font-weight:700;">Rs. ${paid.toLocaleString()}</td>
         <td style="padding:4px;text-align:right;color:#b91c1c;font-weight:700;">Rs. ${due.toLocaleString()}</td>
-        <td style="padding:4px;text-align:center;">${esc(getFeeStatus(s))}${
+        <td style="padding:4px;text-align:center;">${esc(statusLabel)}${
           summary.advanceBalance > 0
             ? ` (Adv Rs.${summary.advanceBalance.toLocaleString()})`
             : ""
@@ -125,16 +165,25 @@ export function buildFeeRegisterHTML(students: any[]): string {
     })
     .join("");
 
+  const filterNotes: string[] = [];
+  if (billingMonth) filterNotes.push(`Month: ${billingMonth}`);
+  if (classFilter) filterNotes.push(`Class: ${formatClassLabel(classFilter)}`);
+  else if (hasMonthFilter || statusFilter) filterNotes.push("All 14 Classes");
+  if (statusFilter) filterNotes.push(`Status: ${statusFilter}`);
+
   return `
-    ${getA4ReportHeader("MONTHLY FEE & DUES REGISTER")}
+    ${getA4ReportHeader("MONTHLY FEE & DUES REGISTER", filterNotes.join(" • "))}
     <table style="width:100%;font-size:9.5px;border-collapse:collapse;">
       <thead style="background:#f1f5f9;">
         <tr>
           <th>#</th><th>Adm #</th><th>Student Name</th><th>Father Name</th><th>Class</th>
-          <th>Expected Fee</th><th>Paid Amount</th><th>Balance Due</th><th>Status</th>
+          <th>${hasMonthFilter ? `${esc(billingMonth)} Fee` : "Expected Fee"}</th>
+          <th>${hasMonthFilter ? "Month Paid" : "Paid Amount"}</th>
+          <th>${hasMonthFilter ? "Total Balance Due" : "Balance Due"}</th>
+          <th>Status</th>
         </tr>
       </thead>
-      <tbody>${rows || '<tr><td colspan="12" style="padding:16px;text-align:center;color:#64748b;">No students found in database.</td></tr>'}</tbody>
+      <tbody>${rows || '<tr><td colspan="9" style="padding:16px;text-align:center;color:#64748b;">No fee records found matching the selected criteria.</td></tr>'}</tbody>
       <tfoot>
         <tr style="background:#eff6ff;font-weight:800;">
           <td colspan="5" style="padding:5px;text-align:right;">TOTALS:</td>
@@ -152,12 +201,13 @@ export function buildFeeRegisterHTML(students: any[]): string {
 export function buildAttendanceSheetHTML(
   students: any[],
   attendanceMap: Record<string, Record<string, string>>,
-  dateStr?: string
+  dateStr?: string,
+  classFilter?: string
 ): string {
   const dt = dateStr || new Date().toISOString().split("T")[0];
   const dayAtt = attendanceMap[dt] || {};
   const rows = students
-    .filter((s) => s.status === "Active")
+    .filter((s) => s.status === "Active" && (!classFilter || s.class === classFilter))
     .map(
       (s, i) => `
     <tr>
@@ -174,22 +224,38 @@ export function buildAttendanceSheetHTML(
     )
     .join("");
 
+  const attSub = classFilter
+    ? `Date: ${dt} • Class: ${formatClassLabel(classFilter)}`
+    : `Date: ${dt}`;
+
   return `
-    ${getA4ReportHeader("DAILY STUDENT ATTENDANCE REGISTER", `Date: ${dt}`)}
+    ${getA4ReportHeader("DAILY STUDENT ATTENDANCE REGISTER", attSub)}
     <table style="width:100%;font-size:9.5px;border-collapse:collapse;">
       <thead style="background:#f1f5f9;">
         <tr>
           <th>#</th><th>Adm #</th><th>Student Name</th><th>Father Name</th><th>Class</th><th>Attendance Status</th>
         </tr>
       </thead>
-      <tbody>${rows || '<tr><td colspan="12" style="padding:16px;text-align:center;color:#64748b;">No students found in database.</td></tr>'}</tbody>
+      <tbody>${rows || '<tr><td colspan="6" style="padding:16px;text-align:center;color:#64748b;">No attendance records found matching the selected criteria.</td></tr>'}</tbody>
     </table>
     ${getA4ReportFooter()}
   `;
 }
 
-export function buildResultGazetteHTML(examResults: any[], students: any[]): string {
-  const rows = examResults
+export function buildResultGazetteHTML(
+  examResults: any[],
+  students: any[],
+  filters?: { classFilter?: string; termFilter?: string }
+): string {
+  const filteredResults = examResults.filter((r) => {
+    const s = students.find((st) => String(st.id) === String(r.studentId));
+    if (!s) return false;
+    if (filters?.classFilter && s.class !== filters.classFilter) return false;
+    if (filters?.termFilter && r.term !== filters.termFilter) return false;
+    return true;
+  });
+
+  const rows = filteredResults
     .map((r, i) => {
       const s = students.find((st) => String(st.id) === String(r.studentId)) || {};
       const st = calcExamStats(r.subjects);
@@ -210,8 +276,12 @@ export function buildResultGazetteHTML(examResults: any[], students: any[]): str
     })
     .join("");
 
+  const gazetteNotes: string[] = [];
+  if (filters?.classFilter) gazetteNotes.push(`Class: ${formatClassLabel(filters.classFilter)}`);
+  if (filters?.termFilter) gazetteNotes.push(`Term: ${filters.termFilter}`);
+
   return `
-    ${getA4ReportHeader("EXAM RESULT GAZETTE")}
+    ${getA4ReportHeader("EXAM RESULT GAZETTE", gazetteNotes.join(" • "))}
     <table style="width:100%;font-size:9.5px;border-collapse:collapse;">
       <thead style="background:#f1f5f9;">
         <tr>
@@ -219,7 +289,7 @@ export function buildResultGazetteHTML(examResults: any[], students: any[]): str
           <th>Marks</th><th>%</th><th>Grade</th><th>Position</th><th>Result</th>
         </tr>
       </thead>
-      <tbody>${rows || '<tr><td colspan="12" style="padding:16px;text-align:center;color:#64748b;">No students found in database.</td></tr>'}</tbody>
+      <tbody>${rows || '<tr><td colspan="10" style="padding:16px;text-align:center;color:#64748b;">No exam records found matching the selected criteria.</td></tr>'}</tbody>
     </table>
     ${getA4ReportFooter()}
   `;

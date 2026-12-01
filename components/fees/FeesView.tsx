@@ -25,7 +25,11 @@ interface FeesViewProps {
   onOpenFeeHistoryModal: (student: any) => void;
   onViewFeeReceipt: (student: any, payment?: any, billingMonth?: string) => void;
   onGenerateMonthFees: (billingMonth: string) => Promise<void> | void;
-  onPrintFeeRegister: () => void;
+  onPrintFeeRegister: (filters?: {
+    billingMonth?: string;
+    classFilter?: string;
+    statusFilter?: string;
+  }) => void;
   onShowToast: (msg: string) => void;
   feeReminderTemplate: string;
   onUpdateTemplate: (tpl: string) => void;
@@ -280,7 +284,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={onPrintFeeRegister}
+            onClick={() => onPrintFeeRegister({ billingMonth, classFilter, statusFilter })}
             className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3 rounded-lg bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#0F172A] font-medium text-xs transition w-full sm:w-auto touch-manipulation"
           >
             <Icon name="print" className="w-3.5 h-3.5 text-[#64748B]" />

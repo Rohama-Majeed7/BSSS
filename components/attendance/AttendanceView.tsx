@@ -10,7 +10,7 @@ interface AttendanceViewProps {
   students: any[];
   attendanceMap: Record<string, Record<string, string>>;
   onSaveAttendance: (date: string, mapForDate: Record<string, string>) => void;
-  onPrintSheet: () => void;
+  onPrintSheet: (filters?: { date?: string; classFilter?: string }) => void;
   onShowToast: (msg: string) => void;
 }
 
@@ -122,7 +122,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={onPrintSheet}
+            onClick={() => onPrintSheet({ date, classFilter })}
             className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3 rounded-lg bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#0F172A] font-medium text-xs transition w-full sm:w-auto touch-manipulation"
           >
             <Icon name="print" className="w-3.5 h-3.5 text-[#64748B]" />

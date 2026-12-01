@@ -560,16 +560,22 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     triggerA4Print(buildStudentRegisterHTML(students));
   };
 
-  const handlePrintFeeRegister = () => {
-    triggerA4Print(buildFeeRegisterHTML(students));
+  const handlePrintFeeRegister = (filters?: {
+    billingMonth?: string;
+    classFilter?: string;
+    statusFilter?: string;
+  }) => {
+    triggerA4Print(buildFeeRegisterHTML(students, filters));
   };
 
-  const handlePrintAttendanceSheet = () => {
-    triggerA4Print(buildAttendanceSheetHTML(students, attendanceMap));
+  const handlePrintAttendanceSheet = (filters?: { date?: string; classFilter?: string }) => {
+    triggerA4Print(
+      buildAttendanceSheetHTML(students, attendanceMap, filters?.date, filters?.classFilter)
+    );
   };
 
-  const handlePrintResultGazette = () => {
-    triggerA4Print(buildResultGazetteHTML(examResults, students));
+  const handlePrintResultGazette = (filters?: { classFilter?: string; termFilter?: string }) => {
+    triggerA4Print(buildResultGazetteHTML(examResults, students, filters));
   };
 
   const handlePrintPayrollRegister = () => {
@@ -686,7 +692,7 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
               }}
               onPrintSummary={handlePrintExecutiveSummary}
               onPrintStudentRegister={handlePrintStudentRegister}
-              onPrintFeeRegister={handlePrintFeeRegister}
+              onPrintFeeRegister={() => handlePrintFeeRegister()}
               onTabSwitch={(tab, filterClass) => {
                 switchTab(tab, filterClass);
               }}
@@ -842,9 +848,9 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
               onExportJSON={handleExportJSON}
               onImportJSON={handleImportJSON}
               onPrintStudentRegister={handlePrintStudentRegister}
-              onPrintFeeRegister={handlePrintFeeRegister}
-              onPrintAttendanceSheet={handlePrintAttendanceSheet}
-              onPrintResultGazette={handlePrintResultGazette}
+              onPrintFeeRegister={() => handlePrintFeeRegister()}
+              onPrintAttendanceSheet={() => handlePrintAttendanceSheet()}
+              onPrintResultGazette={() => handlePrintResultGazette()}
               onPrintPayrollRegister={handlePrintPayrollRegister}
               onPrintExecutiveSummary={handlePrintExecutiveSummary}
             />

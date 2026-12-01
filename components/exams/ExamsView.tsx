@@ -12,7 +12,7 @@ interface ExamsViewProps {
   onOpenResultModal: (editResult?: any) => void;
   onViewDMC: (result: any) => void;
   onDeleteResult: (id: number) => void;
-  onPrintGazette: () => void;
+  onPrintGazette: (filters?: { classFilter?: string; termFilter?: string }) => void;
 }
 
 export const ExamsView: React.FC<ExamsViewProps> = ({
@@ -81,7 +81,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
           </select>
           <button
             type="button"
-            onClick={onPrintGazette}
+            onClick={() => onPrintGazette({ classFilter, termFilter })}
             className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3.5 rounded-lg bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#0F172A] font-medium text-xs transition whitespace-nowrap w-full sm:w-auto touch-manipulation"
           >
             <Icon name="print" className="w-3.5 h-3.5 text-[#64748B]" />
