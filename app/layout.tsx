@@ -4,7 +4,7 @@ import AuthProvider from "@/components/providers/AuthProvider";
 import PwaProvider from "@/components/providers/PwaProvider";
 
 export const metadata: Metadata = {
-  title: "Bright Stars Science School & Academy (EMIS: 323320474) — School Management System",
+  title: "Bright Stars Science School & Academy",
   description: "Complete School ERP covering all 14 classes, fees, results, ID cards, SLC and payroll.",
   applicationName: "Bright Stars SMS",
   manifest: "/manifest.json",
