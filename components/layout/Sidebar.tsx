@@ -82,18 +82,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         <div>
           {/* School Crest & Header */}
-          <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-full bg-white p-0.5 border border-white/25 shadow-xs flex-shrink-0 overflow-hidden flex items-center justify-center">
-                <img src={customLogo || "/logo.png"} alt="Logo" className="w-full h-full object-cover rounded-full" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h1 className="text-xs font-semibold tracking-tight text-white leading-snug truncate">
-                  {SCHOOL_INFO.name}
-                </h1>
-                <p className="text-[11px] text-slate-300 font-normal truncate">
-                  EMIS: {SCHOOL_INFO.emis}
-                </p>
+          <div className="px-3.5 py-2.5 lg:px-4 lg:py-3.5 border-b border-white/10 flex items-center justify-between gap-2.5 w-full">
+            <div className="flex-1 min-w-0 flex items-center">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 lg:w-full lg:h-auto rounded-lg lg:rounded-xl bg-white p-1 lg:p-2 border border-white/25 shadow-xs overflow-hidden flex items-center justify-center flex-shrink-0">
+                <img
+                  src={customLogo || "/logo.png"}
+                  alt="School Logo"
+                  className="w-full h-full lg:h-auto lg:max-h-36 object-contain block"
+                />
               </div>
             </div>
 

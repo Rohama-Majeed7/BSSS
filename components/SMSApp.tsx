@@ -246,14 +246,14 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
   // Tab titles
   const tabTitles: Record<string, string> = {
     dashboard: "Dashboard & Class-Wise Summary",
-    students: "Students Directory (14 Classes)",
+    students: "Students Directory",
     attendance: "Daily Student Attendance",
     fees: "Fee Ledger & Twin-Copy Receipts",
     results: "Exams & DMC Result Cards",
     idcards: "Student & Faculty ID Card Studio",
-    slc: "School Leaving Certificate (SLC) Studio",
+    slc: "School Leaving Certificate Studio",
     staff: "Faculty & Staff Payroll",
-    excelhub: "Excel (.xlsx) & Master Registers Hub",
+    excelhub: "Excel & Master Registers Hub",
   };
 
   const handleStudentPhotoRemoved = (studentId: number) => {
@@ -356,10 +356,9 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
       await refreshAllData(false);
       if (res.generatedCount > 0 || res.settledFromAdvanceCount > 0) {
         showToast(
-          `Generated ${res.generatedCount} fee record(s) for ${res.billingMonth}${
-            res.settledFromAdvanceCount > 0
-              ? ` (${res.settledFromAdvanceCount} settled from advance credit)`
-              : ""
+          `Generated ${res.generatedCount} fee record(s) for ${res.billingMonth}${res.settledFromAdvanceCount > 0
+            ? ` (${res.settledFromAdvanceCount} settled from advance credit)`
+            : ""
           }.`,
           "success"
         );

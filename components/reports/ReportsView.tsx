@@ -66,7 +66,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* Backup & Restore Bar */}
       <div className="bg-white rounded-xl p-4 sm:p-6 shadow-xs border border-[#E2E8F0]">
         <h3 className="text-sm sm:text-base font-semibold text-[#0F172A] mb-1">
-          Export &amp; Restore School Data (.xlsx / .csv / .json)
+          Export &amp; Restore School Data
         </h3>
         <p className="text-xs text-[#64748B] mb-4 sm:mb-5">
           Download complete school records with 7 dedicated Excel sheets or create portable JSON snapshots.

@@ -21,7 +21,6 @@ export const Header: React.FC<HeaderProps> = ({
   onPrintRegisters,
   onAdmitStudent,
   onToggleMobileMenu,
-  customLogo,
 }) => {
   const { isInstallable, isInstalled, promptInstall, mounted } = usePwa();
 
@@ -40,9 +39,6 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
 
-        <div className="hidden sm:flex lg:hidden w-8 h-8 rounded-full bg-white border border-[#E2E8F0] p-0.5 overflow-hidden flex-shrink-0 items-center justify-center">
-          <img src={customLogo || "/logo.png"} alt="Logo" className="w-full h-full object-cover rounded-full" />
-        </div>
         <div className="min-w-0 flex-1">
           <h2 className="text-sm sm:text-base lg:text-lg font-semibold text-[#0F172A] leading-tight tracking-tight truncate">
             {pageTitle}
