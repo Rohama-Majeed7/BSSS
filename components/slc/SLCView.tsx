@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { SCHOOL_CLASSES, SCHOOL_INFO } from "@/lib/constants";
 import { formatClassLabel, formatCNIC } from "@/lib/utils";
 import { printOrSavePdf } from "@/lib/exportPdf";
+import Icon from "@/components/ui/Icon";
 
 const REASON_PRESETS = [
   { label: "School Change", value: "School Change" },
@@ -147,15 +148,12 @@ export const SLCView: React.FC<SLCViewProps> = ({
     : "—";
 
   return (
-    <section className="tab-panel p-4 sm:p-8 space-y-6">
-      <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-6">
-        {/* Header */}
-
-
+    <section className="tab-panel p-3.5 sm:p-6 lg:p-8 space-y-4 sm:space-y-5 max-w-[1600px] mx-auto w-full min-w-0">
+      <div className="bg-white rounded-xl p-4 sm:p-6 shadow-xs border border-[#E2E8F0] space-y-4 sm:space-y-5">
         {/* 3-Column Form Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs sm:text-sm">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4 bg-[#F8FAFC] p-3.5 sm:p-4 rounded-xl border border-[#E2E8F0] text-xs sm:text-sm">
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
+            <label className="block font-medium text-[#334155] mb-1 text-xs">
               Select Student *
             </label>
             <select
@@ -163,7 +161,7 @@ export const SLCView: React.FC<SLCViewProps> = ({
               onChange={(e) =>
                 setSelectedStuId(e.target.value ? Number(e.target.value) : "")
               }
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-royal-900 outline-none focus:ring-2 focus:ring-royal-500"
+              className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white font-medium text-[#0F172A] text-xs outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
             >
               {students.length === 0 ? (
                 <option value="">-- No Students Available --</option>
@@ -178,13 +176,13 @@ export const SLCView: React.FC<SLCViewProps> = ({
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
+            <label className="block font-medium text-[#334155] mb-1 text-xs">
               Admission Class
             </label>
             <select
               value={admClass}
               onChange={(e) => setAdmClass(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-royal-500"
+              className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-xs text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
             >
               {SCHOOL_CLASSES.map((c) => (
                 <option key={c} value={c}>
@@ -195,13 +193,13 @@ export const SLCView: React.FC<SLCViewProps> = ({
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
+            <label className="block font-medium text-[#334155] mb-1 text-xs">
               Leaving Class
             </label>
             <select
               value={leaveClass}
               onChange={(e) => setLeaveClass(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-royal-500"
+              className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-xs text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
             >
               {SCHOOL_CLASSES.map((c) => (
                 <option key={c} value={c}>
@@ -212,25 +210,25 @@ export const SLCView: React.FC<SLCViewProps> = ({
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
+            <label className="block font-medium text-[#334155] mb-1 text-xs">
               Leaving Date
             </label>
             <input
               type="date"
               value={leaveDate}
               onChange={(e) => setLeaveDate(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-royal-500"
+              className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-xs text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
             />
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
+            <label className="block font-medium text-[#334155] mb-1 text-xs">
               Conduct &amp; Character
             </label>
             <select
               value={conduct}
               onChange={(e) => setConduct(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-royal-500"
+              className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-xs text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
             >
               <option value="Excellent">Excellent</option>
               {conduct === "Very Good" && (
@@ -242,14 +240,14 @@ export const SLCView: React.FC<SLCViewProps> = ({
           </div>
 
           <div>
-            <div className="flex justify-between items-center gap-2 mb-1">
-              <label className="font-bold text-slate-700">
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-1">
+              <label className="font-medium text-[#334155] text-xs">
                 Reason for Leaving
               </label>
               <select
                 value={reasonPreset}
                 onChange={(e) => handlePresetChange(e.target.value)}
-                className="px-2 py-0.5 rounded-lg border border-slate-300 bg-white text-[11px] font-bold text-royal-900 outline-none"
+                className="px-2 py-0.5 rounded-md border border-[#E2E8F0] bg-white text-[11px] font-medium text-[#0F172A] outline-none"
               >
                 {REASON_PRESETS.map((p) => (
                   <option key={p.value} value={p.value}>
@@ -263,38 +261,44 @@ export const SLCView: React.FC<SLCViewProps> = ({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="School Change"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-royal-500"
+              className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-xs text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
             />
           </div>
         </div>
 
-        {/* Amber Action Bar */}
-        <div className="flex flex-wrap justify-between items-center gap-3 bg-amber-50/70 p-3.5 rounded-2xl border border-amber-200">
-          <label className="inline-flex items-center gap-2 text-xs font-bold text-amber-950 cursor-pointer">
+        {/* Action Bar */}
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 bg-[#EFF6FF]/60 p-3.5 rounded-xl border border-blue-200">
+          <label className="inline-flex items-start sm:items-center gap-2 text-xs font-medium text-[#0F172A] cursor-pointer">
             <input
               type="checkbox"
               checked={markLeft}
               onChange={(e) => setMarkLeft(e.target.checked)}
-              className="rounded text-royal-800 focus:ring-royal-500"
+              className="rounded text-[#2563EB] focus:ring-[#2563EB] mt-0.5 sm:mt-0"
             />
             <span>Mark student status as &quot;Left&quot; when saving SLC record</span>
           </label>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={handleSave}
               disabled={isSaving || !selectedStudent}
-              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm transition disabled:opacity-50"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3.5 rounded-lg bg-[#16A34A] hover:bg-green-700 text-white font-medium text-xs shadow-xs transition disabled:opacity-50 touch-manipulation"
             >
-              {isSaving ? "Saving..." : "Save SLC to Record"}
+              {isSaving ? (
+                <Icon name="loader" className="animate-spin w-3.5 h-3.5" />
+              ) : (
+                <Icon name="save" className="w-3.5 h-3.5" />
+              )}
+              <span>{isSaving ? "Saving..." : "Save SLC to Record"}</span>
             </button>
             <button
               type="button"
               onClick={handlePrint}
               disabled={!selectedStudent}
-              className="px-5 py-2.5 rounded-xl bg-royal-800 hover:bg-royal-900 text-white font-bold text-xs sm:text-sm shadow-md transition disabled:opacity-50"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-4 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-medium text-xs shadow-xs transition disabled:opacity-50 touch-manipulation"
             >
-              Print Official SLC (A4)
+              <Icon name="print" className="w-3.5 h-3.5" />
+              <span>Print Official SLC (A4)</span>
             </button>
           </div>
         </div>
@@ -304,7 +308,7 @@ export const SLCView: React.FC<SLCViewProps> = ({
           {selectedStudent ? (
             <div
               ref={previewCardRef}
-              className="w-full max-w-2xl border-4 border-double border-royal-900 rounded-3xl p-6 sm:p-8 bg-white doc-watermark"
+              className="w-full max-w-2xl border-4 border-double border-royal-900 rounded-2xl sm:rounded-3xl p-4 sm:p-8 bg-white doc-watermark"
             >
               <img
                 src={logoSrc}
@@ -313,19 +317,19 @@ export const SLCView: React.FC<SLCViewProps> = ({
                 style={{ width: "240px", height: "240px" }}
               />
               <div className="relative z-10">
-                <div className="flex items-center justify-center gap-4 pb-4 border-b-2 border-royal-800 text-center">
-                  <div className="w-16 h-16 rounded-full bg-white border-2 border-gold-400 p-0.5 overflow-hidden flex-shrink-0 flex items-center justify-center">
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-4 pb-4 border-b-2 border-royal-800 text-center">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white border-2 border-gold-400 p-0.5 overflow-hidden flex-shrink-0 flex items-center justify-center">
                     <img
                       src={logoSrc}
                       alt="School Crest"
                       className="w-full h-full object-cover rounded-full"
                     />
                   </div>
-                  <div>
-                    <h4 className="text-lg sm:text-xl font-extrabold text-royal-900">
+                  <div className="min-w-0">
+                    <h4 className="text-base sm:text-xl font-extrabold text-royal-900 leading-snug">
                       {SCHOOL_INFO.nameUpper}
                     </h4>
-                    <p className="text-xs text-slate-600 font-semibold">
+                    <p className="text-[11px] sm:text-xs text-slate-600 font-semibold">
                       {SCHOOL_INFO.address} • EMIS: {SCHOOL_INFO.emis}
                     </p>
                     <p className="font-urdu text-xs text-royal-800 mt-0.5">
@@ -335,7 +339,7 @@ export const SLCView: React.FC<SLCViewProps> = ({
                 </div>
 
                 <div className="text-center my-4">
-                  <span className="px-4 py-1.5 rounded-lg bg-royal-900 text-gold-400 font-extrabold text-xs uppercase tracking-widest">
+                  <span className="inline-block px-3.5 sm:px-4 py-1.5 rounded-lg bg-royal-900 text-gold-400 font-extrabold text-[11px] sm:text-xs uppercase tracking-wider sm:tracking-widest">
                     School Leaving Certificate
                   </span>
                 </div>
@@ -378,7 +382,7 @@ export const SLCView: React.FC<SLCViewProps> = ({
                     .
                   </p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50/90 p-4 rounded-xl border border-slate-200 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50/90 p-3.5 sm:p-4 rounded-xl border border-slate-200 text-xs">
                     <div>
                       <span className="text-slate-500 block">
                         Date of Birth:
@@ -414,7 +418,7 @@ export const SLCView: React.FC<SLCViewProps> = ({
                   </p>
                 </div>
 
-                <div className="mt-8 pt-4 border-t border-slate-300 flex justify-between items-end text-xs font-bold text-slate-700">
+                <div className="mt-6 sm:mt-8 pt-4 border-t border-slate-300 flex flex-col sm:flex-row print:flex-row justify-between items-center sm:items-end gap-5 sm:gap-4 text-xs font-bold text-slate-700">
                   <div>
                     <span className="border-t border-slate-400 pt-1 px-3 inline-block">
                       Admission Incharge
@@ -437,7 +441,7 @@ export const SLCView: React.FC<SLCViewProps> = ({
               </div>
             </div>
           ) : (
-            <div className="p-12 text-center text-slate-400">
+            <div className="p-8 sm:p-12 text-center text-slate-400 text-xs sm:text-sm">
               Select a student from the dropdown to preview and print the official School Leaving Certificate.
             </div>
           )}

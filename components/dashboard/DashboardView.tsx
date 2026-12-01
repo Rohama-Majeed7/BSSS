@@ -85,213 +85,221 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     : "0";
 
   return (
-    <section className="tab-panel p-4 sm:p-8 space-y-6">
-      {/* Hero Banner */}
-      <div className="bg-gradient-to-r from-royal-900 via-royal-800 to-sky-800 text-white rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
-        <div className="max-w-2xl min-w-0">
+    <section className="tab-panel p-3.5 sm:p-6 lg:p-8 space-y-4 sm:space-y-5 max-w-[1600px] mx-auto w-full min-w-0">
+      {/* Institutional Banner */}
+      <div className="bg-[#172554] text-white rounded-xl p-4 sm:p-6 shadow-sm border border-[#172554] flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 sm:gap-5">
+        <div className="max-w-2xl min-w-0 w-full">
           <div className="flex flex-wrap items-center gap-2 mb-2">
-            <span className="px-3 py-0.5 rounded-full bg-gold-400 text-royal-950 font-extrabold text-[11px] uppercase">
+            <span className="px-2.5 py-0.5 rounded-md bg-white/15 text-white border border-white/20 font-medium text-[11px] uppercase tracking-wide">
               EMIS: {SCHOOL_INFO.emis}
             </span>
-            <span className="px-3 py-0.5 rounded-full bg-white/15 text-sky-200 font-semibold text-[11px]">
+            <span className="px-2.5 py-0.5 rounded-md bg-white/10 text-slate-200 font-medium text-[11px]">
               Principal: {SCHOOL_INFO.principal}
             </span>
           </div>
-          <h3 className="text-xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+          <h3 className="text-base sm:text-xl lg:text-2xl font-semibold tracking-tight leading-snug text-white">
             {SCHOOL_INFO.name}
           </h3>
-          <p className="font-urdu text-base text-gold-300 mt-1">
+          <p className="font-urdu text-sm sm:text-base text-slate-300 mt-1">
             {SCHOOL_INFO.urduName} — {SCHOOL_INFO.urduAddress}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2.5 w-full lg:w-auto">
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2.5 w-full lg:w-auto flex-shrink-0">
           <button
             type="button"
             onClick={onAdmitClick}
-            className="flex-1 sm:flex-none text-center bg-gold-400 hover:bg-gold-300 text-royal-950 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold shadow-md transition touch-manipulation"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-[#2563EB] hover:bg-blue-700 text-white px-4 h-10 sm:h-9 rounded-lg text-xs sm:text-sm font-medium shadow-xs transition touch-manipulation"
           >
-            + New Admission
+            <Icon name="plus" className="w-4 h-4" />
+            <span>New Admission</span>
           </button>
           <button
             type="button"
             onClick={onPrintSummary}
-            className="flex-1 sm:flex-none text-center bg-white/15 hover:bg-white/25 border border-white/25 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition touch-manipulation"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-white/10 hover:bg-white/15 border border-white/20 text-white px-4 h-10 sm:h-9 rounded-lg text-xs sm:text-sm font-medium transition touch-manipulation"
           >
-            Print Monthly Summary
+            <Icon name="print" className="w-4 h-4" />
+            <span>Print Monthly Summary</span>
           </button>
         </div>
       </div>
 
       {/* 6 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
         {/* Active Students */}
-        <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase text-slate-500">
+        <div className="bg-white p-4 sm:p-5 rounded-xl shadow-xs border border-[#E2E8F0] flex items-center justify-between gap-4 min-w-0">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#64748B]">
               Total Active Students
             </p>
-            <h4 className="text-3xl font-extrabold text-royal-900 mt-1">
+            <h4 className="text-xl sm:text-2xl font-semibold text-[#0F172A] tracking-tight tabular-nums mt-1 truncate">
               {activeStudents.length}
             </h4>
-            <p className="text-xs text-emerald-600 font-semibold mt-1">
-              {leftStudents.length} Left • Avg Age: {avgStudentAge} Yrs
+            <p className="text-xs text-[#64748B] mt-1">
+              <span className="text-[#16A34A] font-medium">{leftStudents.length} Left</span> • Avg Age: {avgStudentAge} Yrs
             </p>
           </div>
-          <div className="p-3.5 rounded-2xl bg-royal-100 text-royal-800">
-            <Icon name="students" className="w-6 h-6" />
+          <div className="w-10 h-10 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center flex-shrink-0">
+            <Icon name="students" className="w-5 h-5" />
           </div>
         </div>
 
         {/* Today's Attendance % */}
-        <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase text-slate-500">
+        <div className="bg-white p-4 sm:p-5 rounded-xl shadow-xs border border-[#E2E8F0] flex items-center justify-between gap-4 min-w-0">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#64748B]">
               Today&apos;s Attendance %
             </p>
-            <h4 className="text-3xl font-extrabold text-sky-700 mt-1">
+            <h4 className="text-xl sm:text-2xl font-semibold text-[#0F172A] tracking-tight tabular-nums mt-1 truncate">
               {attPct}%
             </h4>
-            <p className="text-xs text-slate-600 font-semibold mt-1">
+            <p className="text-xs text-[#64748B] mt-1">
               {presentCount} Present • {absentCount} Absent
             </p>
           </div>
-          <div className="p-3.5 rounded-2xl bg-sky-100 text-sky-700">
-            <Icon name="attendance" className="w-6 h-6" />
+          <div className="w-10 h-10 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center flex-shrink-0">
+            <Icon name="attendance" className="w-5 h-5" />
           </div>
         </div>
 
         {/* Monthly Fee Collected */}
-        <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase text-slate-500">
+        <div className="bg-white p-4 sm:p-5 rounded-xl shadow-xs border border-[#E2E8F0] flex items-center justify-between gap-4 min-w-0">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#64748B]">
               Monthly Fee Collected
             </p>
-            <h4 className="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-1">
+            <h4 className="text-xl sm:text-2xl font-semibold text-[#16A34A] tracking-tight tabular-nums mt-1 truncate">
               Rs. {totalFeeCollected.toLocaleString()}
             </h4>
-            <p className="text-xs text-slate-500 font-semibold mt-1">
+            <p className="text-xs text-[#64748B] mt-1 tabular-nums">
               {feeRate}% of Rs. {totalFeeExpected.toLocaleString()}
             </p>
           </div>
-          <div className="p-3.5 rounded-2xl bg-emerald-100 text-emerald-700">
-            <Icon name="fees" className="w-6 h-6" />
+          <div className="w-10 h-10 rounded-lg bg-green-50 text-[#16A34A] flex items-center justify-center flex-shrink-0">
+            <Icon name="fees" className="w-5 h-5" />
           </div>
         </div>
 
         {/* Pending Fee Balance */}
-        <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase text-slate-500">
+        <div className="bg-white p-4 sm:p-5 rounded-xl shadow-xs border border-[#E2E8F0] flex items-center justify-between gap-4 min-w-0">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#64748B]">
               Pending Fee Balance
             </p>
-            <h4 className="text-2xl sm:text-3xl font-extrabold text-rose-600 mt-1">
+            <h4 className="text-xl sm:text-2xl font-semibold text-[#DC2626] tracking-tight tabular-nums mt-1 truncate">
               Rs. {totalFeePending.toLocaleString()}
             </h4>
-            <p className="text-xs text-slate-500 font-semibold mt-1">
+            <p className="text-xs text-[#64748B] mt-1">
               Send WhatsApp reminders in Fees
             </p>
           </div>
-          <div className="p-3.5 rounded-2xl bg-rose-100 text-rose-700">
-            <Icon name="alert" className="w-6 h-6" />
+          <div className="w-10 h-10 rounded-lg bg-red-50 text-[#DC2626] flex items-center justify-center flex-shrink-0">
+            <Icon name="alert" className="w-5 h-5" />
           </div>
         </div>
 
         {/* Total Faculty & Staff */}
-        <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase text-slate-500">
+        <div className="bg-white p-4 sm:p-5 rounded-xl shadow-xs border border-[#E2E8F0] flex items-center justify-between gap-4 min-w-0">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#64748B]">
               Total Faculty &amp; Staff
             </p>
-            <h4 className="text-3xl font-extrabold text-royal-900 mt-1">
+            <h4 className="text-xl sm:text-2xl font-semibold text-[#0F172A] tracking-tight tabular-nums mt-1 truncate">
               {teachers.length}
             </h4>
-            <p className="text-xs text-purple-700 font-semibold mt-1">
+            <p className="text-xs text-[#64748B] mt-1 tabular-nums">
               {staffPresentCount} / {teachers.length} Present Today
             </p>
           </div>
-          <div className="p-3.5 rounded-2xl bg-purple-100 text-purple-700">
-            <Icon name="staff" className="w-6 h-6" />
+          <div className="w-10 h-10 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center flex-shrink-0">
+            <Icon name="staff" className="w-5 h-5" />
           </div>
         </div>
 
         {/* Monthly Payroll */}
-        <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase text-slate-500">
+        <div className="bg-white p-4 sm:p-5 rounded-xl shadow-xs border border-[#E2E8F0] flex items-center justify-between gap-4 min-w-0">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#64748B]">
               Monthly Payroll
             </p>
-            <h4 className="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-1">
+            <h4 className="text-xl sm:text-2xl font-semibold text-[#0F172A] tracking-tight tabular-nums mt-1 truncate">
               Rs. {totalNetPayroll.toLocaleString()}
             </h4>
-            <p className="text-xs text-slate-500 font-semibold mt-1">
+            <p className="text-xs text-[#64748B] mt-1">
               Net payable after leave deductions
             </p>
           </div>
-          <div className="p-3.5 rounded-2xl bg-amber-100 text-amber-800">
-            <Icon name="cert" className="w-6 h-6" />
+          <div className="w-10 h-10 rounded-lg bg-amber-50 text-[#D97706] flex items-center justify-center flex-shrink-0">
+            <Icon name="payroll" className="w-5 h-5" />
           </div>
         </div>
       </div>
 
       {/* Quick Actions Bar */}
-      <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-3">
-        <div className="flex flex-wrap gap-2">
+      <div className="bg-white p-3.5 sm:px-4 sm:py-3 rounded-xl shadow-xs border border-[#E2E8F0]">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full">
           <button
             type="button"
             onClick={onAdmitClick}
-            className="px-4 py-2.5 rounded-xl bg-royal-800 hover:bg-royal-900 text-white font-bold text-xs transition touch-manipulation"
+            className="inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3.5 h-10 sm:h-9 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-medium text-xs transition touch-manipulation"
           >
-            + Admit Student
+            <Icon name="plus" className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="truncate">Admit Student</span>
           </button>
           <button
             type="button"
             onClick={() => onTabSwitch("attendance")}
-            className="px-4 py-2.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-royal-900 font-bold text-xs transition touch-manipulation"
+            className="inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3.5 h-10 sm:h-9 rounded-lg bg-[#F8FAFC] hover:bg-[#EFF6FF] border border-[#E2E8F0] text-[#0F172A] font-medium text-xs transition touch-manipulation"
           >
-            Daily Attendance
+            <Icon name="attendance" className="w-3.5 h-3.5 text-[#2563EB] flex-shrink-0" />
+            <span className="truncate">Daily Attendance</span>
           </button>
           <button
             type="button"
             onClick={() => onTabSwitch("fees")}
-            className="px-4 py-2.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold text-xs transition touch-manipulation"
+            className="inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3.5 h-10 sm:h-9 rounded-lg bg-[#F8FAFC] hover:bg-[#EFF6FF] border border-[#E2E8F0] text-[#0F172A] font-medium text-xs transition touch-manipulation"
           >
-            Fee Ledger &amp; Receipts
+            <Icon name="fees" className="w-3.5 h-3.5 text-[#16A34A] flex-shrink-0" />
+            <span className="truncate">Fee Ledger &amp; Receipts</span>
           </button>
           <button
             type="button"
             onClick={() =>
               onEnterMarksClick ? onEnterMarksClick() : onTabSwitch("results")
             }
-            className="px-4 py-2.5 rounded-xl bg-gold-300 hover:bg-gold-400 text-royal-950 font-extrabold text-xs transition touch-manipulation"
+            className="inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3.5 h-10 sm:h-9 rounded-lg bg-[#F8FAFC] hover:bg-[#EFF6FF] border border-[#E2E8F0] text-[#0F172A] font-medium text-xs transition touch-manipulation"
           >
-            + Enter Exam Marks
+            <Icon name="results" className="w-3.5 h-3.5 text-[#2563EB] flex-shrink-0" />
+            <span className="truncate">Enter Exam Marks</span>
           </button>
           <button
             type="button"
             onClick={() => onTabSwitch("idcards")}
-            className="px-4 py-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 font-bold text-xs transition touch-manipulation"
+            className="inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3.5 h-10 sm:h-9 rounded-lg bg-[#F8FAFC] hover:bg-[#EFF6FF] border border-[#E2E8F0] text-[#0F172A] font-medium text-xs transition touch-manipulation"
           >
-            ID Card Studio
+            <Icon name="idcard" className="w-3.5 h-3.5 text-[#64748B] flex-shrink-0" />
+            <span className="truncate">ID Card Studio</span>
           </button>
           <button
             type="button"
             onClick={() => onTabSwitch("slc")}
-            className="px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-xs transition touch-manipulation"
+            className="inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3.5 h-10 sm:h-9 rounded-lg bg-[#F8FAFC] hover:bg-[#EFF6FF] border border-[#E2E8F0] text-[#0F172A] font-medium text-xs transition touch-manipulation"
           >
-            Leaving Cert (SLC)
+            <Icon name="cert" className="w-3.5 h-3.5 text-[#D97706] flex-shrink-0" />
+            <span className="truncate">Leaving Cert (SLC)</span>
           </button>
         </div>
       </div>
 
       {/* 14 Separate Classes Breakdown & Monthly Fee Overview */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-5">
+        <div className="xl:col-span-2 bg-white rounded-xl p-4 sm:p-5 shadow-xs border border-[#E2E8F0] min-w-0">
           <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
-            <div>
-              <h4 className="text-base font-extrabold text-royal-900">
+            <div className="min-w-0">
+              <h4 className="text-sm sm:text-base font-semibold text-[#0F172A]">
                 Complete 14-Class Breakdown (Nursery to Class 12)
               </h4>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#64748B] mt-0.5">
                 Click any class row to open Students filtered directly to that
                 class.
               </p>
@@ -299,27 +307,99 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={onPrintStudentRegister}
-              className="text-xs font-bold text-royal-700 underline"
+              className="text-xs font-medium text-[#2563EB] hover:underline inline-flex items-center gap-1.5 flex-shrink-0"
             >
-              Print Register
+              <Icon name="print" className="w-3.5 h-3.5" />
+              <span>Print Register</span>
             </button>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 text-slate-600 uppercase text-[10px] border-b border-slate-200">
-                  <th className="p-2.5 font-bold">Class</th>
-                  <th className="p-2.5 font-bold text-center">Active</th>
-                  <th className="p-2.5 font-bold text-center">
+
+          {/* Mobile Compact Class Cards (< 640px) */}
+          <div className="sm:hidden max-h-[54dvh] overflow-y-auto overflow-x-hidden overscroll-contain divide-y divide-[#E2E8F0] border border-[#E2E8F0] rounded-lg">
+            {SCHOOL_CLASSES.map((cls) => {
+              const list = students.filter((s) => s.class === cls);
+              const act = list.filter((s) => s.status === "Active");
+              const left = list.filter((s) => s.status === "Left");
+              const collected = act.reduce(
+                (sum, s) => sum + getStudentFeeOverview(s).summary.totalPaid,
+                0
+              );
+              const due = act.reduce(
+                (sum, s) => sum + getStudentFeeOverview(s).summary.totalOutstanding,
+                0
+              );
+              let pres = 0;
+              let abs = 0;
+              act.forEach((s) => {
+                const st = todayAtt[s.id] || "Present";
+                if (st === "Present") pres++;
+                else if (st === "Absent") abs++;
+              });
+              const avgAge = act.length
+                ? (
+                  act.reduce(
+                    (acc, s) => acc + calculateAge(s.dob).years,
+                    0
+                  ) / act.length
+                ).toFixed(1) + " Yrs"
+                : "—";
+
+              return (
+                <button
+                  key={`mobile-${cls}`}
+                  type="button"
+                  onClick={() => onTabSwitch("students", cls)}
+                  className="w-full text-left p-3 hover:bg-[#EFF6FF]/60 transition space-y-1.5 touch-manipulation"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-xs text-[#0F172A]">
+                      {formatClassLabel(cls)}
+                    </span>
+                    <div className="flex items-center gap-2 text-[11px] tabular-nums">
+                      <span className="font-medium text-[#16A34A]">Active: {act.length}</span>
+                      <span className="text-[#64748B]">•</span>
+                      <span className="font-medium text-[#2563EB]">
+                        {pres}P / <span className="text-[#DC2626]">{abs}A</span>
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums text-[#64748B]">
+                    <span>
+                      Collected: <strong className="font-medium text-[#16A34A]">Rs. {collected.toLocaleString()}</strong>
+                    </span>
+                    <span>
+                      Due:{" "}
+                      <strong className={`font-medium ${due > 0 ? "text-[#DC2626]" : "text-[#64748B]"}`}>
+                        Rs. {due.toLocaleString()}
+                      </strong>
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[10px] text-[#64748B] tabular-nums">
+                    <span>Avg. Age: {avgAge}</span>
+                    <span>Left: <strong className="font-medium text-[#D97706]">{left.length}</strong></span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Tablet & Desktop Table (>= 640px) */}
+          <div className="hidden sm:block overflow-x-auto overflow-y-auto overscroll-contain max-h-[54dvh] sm:max-h-[58dvh] lg:max-h-[60dvh] border border-[#E2E8F0] rounded-lg">
+            <table className="w-full text-left border-collapse text-xs min-w-[580px]">
+              <thead className="sticky top-0 z-10 bg-[#F8FAFC]">
+                <tr className="bg-[#F8FAFC] text-[#64748B] uppercase text-[11px] border-b border-[#E2E8F0]">
+                  <th className="px-3 py-2.5 font-semibold bg-[#F8FAFC]">Class</th>
+                  <th className="px-3 py-2.5 font-semibold text-center bg-[#F8FAFC]">Active</th>
+                  <th className="px-3 py-2.5 font-semibold text-center bg-[#F8FAFC]">
                     Present / Absent
                   </th>
-                  <th className="p-2.5 font-bold text-right">Fee Collected</th>
-                  <th className="p-2.5 font-bold text-right">Fee Due</th>
-                  <th className="p-2.5 font-bold text-center">Avg. Age</th>
-                  <th className="p-2.5 font-bold text-center">Left</th>
+                  <th className="px-3 py-2.5 font-semibold text-right bg-[#F8FAFC]">Fee Collected</th>
+                  <th className="px-3 py-2.5 font-semibold text-right bg-[#F8FAFC]">Fee Due</th>
+                  <th className="px-3 py-2.5 font-semibold text-center bg-[#F8FAFC]">Avg. Age</th>
+                  <th className="px-3 py-2.5 font-semibold text-center bg-[#F8FAFC]">Left</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E2E8F0]">
                 {SCHOOL_CLASSES.map((cls) => {
                   const list = students.filter((s) => s.class === cls);
                   const act = list.filter((s) => s.status === "Active");
@@ -352,30 +432,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <tr
                       key={cls}
                       onClick={() => onTabSwitch("students", cls)}
-                      className="hover:bg-royal-50/70 cursor-pointer transition"
+                      className="hover:bg-[#EFF6FF]/60 cursor-pointer transition"
                     >
-                      <td className="p-2.5 font-extrabold text-royal-900">
+                      <td className="px-3 py-2.5 font-semibold text-[#0F172A] whitespace-nowrap">
                         {formatClassLabel(cls)}
                       </td>
-                      <td className="p-2.5 text-center font-extrabold text-emerald-700">
+                      <td className="px-3 py-2.5 text-center font-medium text-[#16A34A] tabular-nums">
                         {act.length}
                       </td>
-                      <td className="p-2.5 text-center font-bold text-sky-700">
-                        {pres} P / <span className="text-rose-600">{abs} A</span>
+                      <td className="px-3 py-2.5 text-center font-medium text-[#2563EB] tabular-nums whitespace-nowrap">
+                        {pres} P / <span className="text-[#DC2626]">{abs} A</span>
                       </td>
-                      <td className="p-2.5 text-right font-bold text-emerald-700">
+                      <td className="px-3 py-2.5 text-right font-medium text-[#16A34A] tabular-nums whitespace-nowrap">
                         Rs. {collected.toLocaleString()}
                       </td>
                       <td
-                        className={`p-2.5 text-right font-bold ${due > 0 ? "text-rose-600" : "text-slate-400"
+                        className={`px-3 py-2.5 text-right font-medium tabular-nums whitespace-nowrap ${due > 0 ? "text-[#DC2626]" : "text-[#64748B]"
                           }`}
                       >
                         Rs. {due.toLocaleString()}
                       </td>
-                      <td className="p-2.5 text-center font-semibold text-slate-700">
+                      <td className="px-3 py-2.5 text-center text-[#64748B] tabular-nums whitespace-nowrap">
                         {avgAge}
                       </td>
-                      <td className="p-2.5 text-center font-semibold text-amber-700">
+                      <td className="px-3 py-2.5 text-center font-medium text-[#D97706] tabular-nums">
                         {left.length}
                       </td>
                     </tr>
@@ -387,73 +467,75 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Monthly Fee Progress */}
-        <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 flex flex-col justify-between">
+        <div className="bg-white rounded-xl p-4 sm:p-5 shadow-xs border border-[#E2E8F0] flex flex-col justify-between min-w-0">
           <div>
-            <div className="flex justify-between items-center mb-1">
-              <h4 className="text-base font-extrabold text-royal-900">
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-1">
+              <h4 className="text-sm sm:text-base font-semibold text-[#0F172A]">
                 Monthly Fee Progress
               </h4>
               <button
                 type="button"
                 onClick={onPrintFeeRegister}
-                className="text-xs font-bold text-emerald-700 underline"
+                className="text-xs font-medium text-[#2563EB] hover:underline inline-flex items-center gap-1"
               >
-                Print Fee Sheet
+                <Icon name="print" className="w-3.5 h-3.5" />
+                <span>Print Fee Sheet</span>
               </button>
             </div>
-            <p className="text-xs text-slate-500 mb-5">
+            <p className="text-xs text-[#64748B] mb-5">
               Expected billing, collected fees &amp; remaining dues across all
               14 classes
             </p>
             <div className="space-y-4">
-              <div className="space-y-3">
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex justify-between items-center">
-                  <span className="text-xs font-bold text-slate-600">
+              <div className="space-y-2.5">
+                <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex justify-between items-center gap-3">
+                  <span className="text-xs font-medium text-[#64748B]">
                     Total Expected Billing
                   </span>
-                  <strong className="text-sm font-extrabold text-royal-900">
+                  <strong className="text-sm font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
                     Rs. {totalFeeExpected.toLocaleString()}
                   </strong>
                 </div>
-                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex justify-between items-center">
-                  <span className="text-xs font-bold text-emerald-800">
+                <div className="p-3.5 rounded-lg bg-green-50/70 border border-green-200 flex justify-between items-center gap-3">
+                  <span className="text-xs font-medium text-[#16A34A]">
                     Total Fee Collected
                   </span>
-                  <strong className="text-sm font-extrabold text-emerald-800">
+                  <strong className="text-sm font-semibold text-[#16A34A] tabular-nums whitespace-nowrap">
                     Rs. {totalFeeCollected.toLocaleString()}
                   </strong>
                 </div>
-                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 flex justify-between items-center">
-                  <span className="text-xs font-bold text-rose-800">
+                <div className="p-3.5 rounded-lg bg-red-50/70 border border-red-200 flex justify-between items-center gap-3">
+                  <span className="text-xs font-medium text-[#DC2626]">
                     Pending Fee Balance
                   </span>
-                  <strong className="text-sm font-extrabold text-rose-700">
+                  <strong className="text-sm font-semibold text-[#DC2626] tabular-nums whitespace-nowrap">
                     Rs. {totalFeePending.toLocaleString()}
                   </strong>
                 </div>
               </div>
               <div className="pt-2">
-                <div className="flex justify-between text-xs font-bold mb-1.5">
-                  <span className="text-slate-600">Collection Rate</span>
-                  <span className="text-emerald-700">{feeRate}% Collected</span>
+                <div className="flex justify-between text-xs font-medium mb-1.5">
+                  <span className="text-[#64748B]">Collection Rate</span>
+                  <span className="text-[#16A34A] tabular-nums">{feeRate}% Collected</span>
                 </div>
-                <div className="w-full h-3 rounded-full bg-slate-200 overflow-hidden">
+                <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
                   <div
-                    className="h-full bg-emerald-600 rounded-full transition-all"
+                    className="h-full bg-[#16A34A] rounded-full transition-all"
                     style={{ width: `${Math.min(100, feeRate)}%` }}
                   ></div>
                 </div>
               </div>
             </div>
           </div>
-          <div className="mt-6 pt-4 border-t border-slate-100 flex justify-between items-center text-xs">
-            <span className="text-slate-500">Send WhatsApp reminders:</span>
+          <div className="mt-6 pt-4 border-t border-[#E2E8F0] flex flex-wrap justify-between items-center gap-2 text-xs">
+            <span className="text-[#64748B]">Send WhatsApp reminders:</span>
             <button
               type="button"
               onClick={() => onTabSwitch("fees")}
-              className="font-bold text-royal-700 underline"
+              className="font-medium text-[#2563EB] hover:underline inline-flex items-center gap-1"
             >
-              Open Fee Ledger &rarr;
+              <span>Open Fee Ledger</span>
+              <Icon name="arrow-right" className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>

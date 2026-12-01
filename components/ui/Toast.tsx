@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Icon from "./Icon";
 
 interface ToastProps {
   message: string;
@@ -13,31 +14,35 @@ export const Toast: React.FC<ToastProps> = ({ message, isVisible, type = "succes
 
   const styles = {
     success: {
-      wrapper: "bg-royal-900 border-royal-700",
-      dot: "bg-emerald-400",
+      wrapper: "bg-[#172554] border-slate-700",
+      iconName: "check-circle" as const,
+      iconColor: "text-green-400",
     },
     error: {
-      wrapper: "bg-rose-900 border-rose-700",
-      dot: "bg-rose-300",
+      wrapper: "bg-red-950 border-red-800",
+      iconName: "alert" as const,
+      iconColor: "text-red-300",
     },
     warning: {
-      wrapper: "bg-amber-800 border-amber-600",
-      dot: "bg-amber-300",
+      wrapper: "bg-amber-950 border-amber-800",
+      iconName: "warning" as const,
+      iconColor: "text-amber-300",
     },
     info: {
-      wrapper: "bg-sky-900 border-sky-700",
-      dot: "bg-sky-300",
+      wrapper: "bg-slate-900 border-slate-700",
+      iconName: "info" as const,
+      iconColor: "text-blue-300",
     },
   }[type];
 
   return (
     <div
-      className={`fixed bottom-5 right-5 z-[110] max-w-sm ${styles.wrapper} text-white px-5 py-3.5 rounded-2xl shadow-2xl border flex items-start gap-3 animate-bounce`}
+      className={`fixed bottom-4 left-3 right-3 sm:left-auto sm:bottom-5 sm:right-5 z-[110] sm:max-w-sm ${styles.wrapper} text-white px-4 py-3 rounded-xl shadow-lg border flex items-start gap-2.5 transition-all`}
       role="alert"
       aria-live="assertive"
     >
-      <span className={`w-2.5 h-2.5 mt-0.5 rounded-full ${styles.dot} animate-pulse flex-shrink-0`} />
-      <span className="text-xs sm:text-sm font-semibold leading-snug">{message}</span>
+      <Icon name={styles.iconName} className={`w-4 h-4 mt-0.5 flex-shrink-0 ${styles.iconColor}`} />
+      <span className="text-xs sm:text-sm font-medium leading-snug">{message}</span>
     </div>
   );
 };

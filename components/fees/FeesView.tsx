@@ -208,27 +208,26 @@ export const FeesView: React.FC<FeesViewProps> = ({
         <img
           src={photo}
           alt={name}
-          className="w-10 h-10 rounded-full object-cover border border-royal-200 shadow-sm flex-shrink-0"
+          className="w-10 h-10 rounded-full object-cover border border-[#E2E8F0] flex-shrink-0"
         />
       );
     }
     return (
-      <div className="w-10 h-10 rounded-full bg-royal-100 text-royal-800 border border-royal-200 font-extrabold flex items-center justify-center text-xs tracking-wider shadow-sm flex-shrink-0">
+      <div className="w-10 h-10 rounded-full bg-[#EFF6FF] text-[#2563EB] border border-blue-200 font-semibold flex items-center justify-center text-xs tracking-wider flex-shrink-0">
         {getNameInitials(name)}
       </div>
     );
   };
 
   return (
-    <section className="tab-panel p-3 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
+    <section className="tab-panel p-3.5 sm:p-6 lg:p-8 flex flex-col gap-4 sm:gap-5 max-w-[1600px] mx-auto w-full min-w-0 lg:flex-1 lg:min-h-0">
       {/* Top Filter Bar */}
-      <div className="bg-white p-4 sm:p-5 rounded-3xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-
-        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+      <div className="bg-white p-3.5 sm:p-5 rounded-xl shadow-xs border border-[#E2E8F0] flex-shrink-0">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full">
           <select
             value={billingMonth}
             onChange={(e) => setBillingMonth(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-bold text-royal-900 focus:outline-none focus:ring-2 focus:ring-royal-500 flex-1 sm:flex-none"
+            className="col-span-2 sm:col-span-1 h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] text-xs bg-white font-medium text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] w-full sm:w-auto"
           >
             {(availableMonths.length > 0
               ? availableMonths
@@ -242,7 +241,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
           <select
             value={classFilter}
             onChange={(e) => setClassFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-royal-500 flex-1 sm:flex-none"
+            className="h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] text-xs bg-white text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] w-full sm:w-auto"
           >
             <option value="">All 14 Classes</option>
             {SCHOOL_CLASSES.map((c) => (
@@ -254,7 +253,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-royal-500 flex-1 sm:flex-none"
+            className="h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] text-xs bg-white text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] w-full sm:w-auto"
           >
             <option value="">All Statuses</option>
             <option value="Paid">Paid</option>
@@ -265,75 +264,78 @@ export const FeesView: React.FC<FeesViewProps> = ({
             type="button"
             onClick={handleGenerateClick}
             disabled={isGenerating}
-            className="px-3.5 py-2 rounded-xl bg-royal-800 hover:bg-royal-900 text-white font-bold text-xs transition disabled:opacity-60"
+            className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-medium text-xs transition disabled:opacity-60 shadow-xs w-full sm:w-auto touch-manipulation"
             title={`Generate or sync fee records for ${billingMonth}`}
           >
-            {isGenerating ? "Generating…" : "Generate Month Fees"}
+            <Icon name="refresh" className={`w-3.5 h-3.5 ${isGenerating ? "animate-spin" : ""}`} />
+            <span>{isGenerating ? "Generating…" : "Generate Month Fees"}</span>
           </button>
           <button
             type="button"
             onClick={() => setShowAutoQueue(!showAutoQueue)}
-            className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-royal-950 font-extrabold text-xs transition"
+            className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3 rounded-lg bg-amber-50 hover:bg-amber-100 text-[#D97706] border border-amber-200 font-medium text-xs transition w-full sm:w-auto touch-manipulation"
           >
-            1st-of-Month Queue ({pendingReminders.length})
+            <Icon name="bell" className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="truncate">1st-of-Month Queue ({pendingReminders.length})</span>
           </button>
           <button
             type="button"
             onClick={onPrintFeeRegister}
-            className="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs transition"
+            className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3 rounded-lg bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#0F172A] font-medium text-xs transition w-full sm:w-auto touch-manipulation"
           >
-            Print Register
+            <Icon name="print" className="w-3.5 h-3.5 text-[#64748B]" />
+            <span>Print Register</span>
           </button>
         </div>
       </div>
 
       {/* Month & Carry-Forward KPI Summary Bar */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="text-[10px] font-bold uppercase text-slate-500">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-3.5 flex-shrink-0">
+        <div className="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-xs min-w-0">
+          <div className="text-[11px] font-medium text-[#64748B]">
             {billingMonth} Charged
           </div>
-          <div className="text-lg sm:text-xl font-extrabold text-royal-900 mt-0.5">
+          <div className="text-lg sm:text-xl font-semibold text-[#0F172A] mt-0.5 tabular-nums truncate">
             Rs. {ledgerTotals.monthCharged.toLocaleString()}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">
+          <div className="text-[11px] text-[#64748B] mt-0.5 tabular-nums">
             {ledgerTotals.generatedCount} / {activeStudents.length} records generated
           </div>
         </div>
 
-        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-emerald-200 shadow-xs">
-          <div className="text-[10px] font-bold uppercase text-emerald-700">
+        <div className="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-xs min-w-0">
+          <div className="text-[11px] font-medium text-[#64748B]">
             {billingMonth} Collected
           </div>
-          <div className="text-lg sm:text-xl font-extrabold text-emerald-700 mt-0.5">
+          <div className="text-lg sm:text-xl font-semibold text-[#16A34A] mt-0.5 tabular-nums truncate">
             Rs. {ledgerTotals.monthCollected.toLocaleString()}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">
+          <div className="text-[11px] text-[#64748B] mt-0.5 tabular-nums">
             {ledgerTotals.paidCount} Paid • {ledgerTotals.partialCount} Partial •{" "}
             {ledgerTotals.unpaidCount} Unpaid
           </div>
         </div>
 
-        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-rose-200 shadow-xs">
-          <div className="text-[10px] font-bold uppercase text-rose-700">
+        <div className="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-xs min-w-0">
+          <div className="text-[11px] font-medium text-[#64748B]">
             Total Combined Outstanding
           </div>
-          <div className="text-lg sm:text-xl font-extrabold text-rose-600 mt-0.5">
+          <div className="text-lg sm:text-xl font-semibold text-[#DC2626] mt-0.5 tabular-nums truncate">
             Rs. {ledgerTotals.combinedOutstanding.toLocaleString()}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">
+          <div className="text-[11px] text-[#64748B] mt-0.5 tabular-nums">
             Includes {billingMonth} (Rs. {ledgerTotals.monthPending.toLocaleString()}) + arrears
           </div>
         </div>
 
-        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-sky-200 shadow-xs">
-          <div className="text-[10px] font-bold uppercase text-sky-700">
+        <div className="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-xs min-w-0">
+          <div className="text-[11px] font-medium text-[#64748B]">
             Total Advance / Credit
           </div>
-          <div className="text-lg sm:text-xl font-extrabold text-sky-900 mt-0.5">
+          <div className="text-lg sm:text-xl font-semibold text-[#2563EB] mt-0.5 tabular-nums truncate">
             Rs. {ledgerTotals.totalAdvance.toLocaleString()}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">
+          <div className="text-[11px] text-[#64748B] mt-0.5">
             Auto-applied to future months
           </div>
         </div>
@@ -341,21 +343,21 @@ export const FeesView: React.FC<FeesViewProps> = ({
 
       {/* Collapsible 1st-of-Month Auto Reminder Queue */}
       {showAutoQueue && (
-        <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-3xl p-4 sm:p-5 space-y-3">
-          <div className="flex flex-wrap justify-between items-center gap-2">
-            <div>
-              <h4 className="text-sm font-extrabold text-amber-950">
+        <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 sm:p-5 space-y-3 shadow-xs flex-shrink-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h4 className="text-sm font-semibold text-[#0F172A]">
                 1st-of-Month Auto Fee Reminder Queue ({billingMonth})
               </h4>
-              <p className="text-xs text-amber-800">
+              <p className="text-xs text-[#64748B]">
                 Personalized messages with student name, Admission #, class &amp; combined balance due (including carry-forward).
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={handleOpenNextReminder}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition"
+                className="flex-1 sm:flex-none px-3.5 h-9 sm:h-8 rounded-lg bg-[#16A34A] hover:bg-green-700 text-white font-medium text-xs transition text-center"
               >
                 Open Next Pending Chat ({pendingReminders.length})
               </button>
@@ -365,44 +367,188 @@ export const FeesView: React.FC<FeesViewProps> = ({
                   onResetMonthSentLog(billingMonth);
                   onShowToast(`Reset reminder status for ${billingMonth}.`);
                 }}
-                className="px-3 py-1.5 rounded-xl border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 font-bold text-xs transition"
+                className="flex-1 sm:flex-none px-3 h-9 sm:h-8 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-slate-100 text-[#0F172A] font-medium text-xs transition text-center"
               >
                 Reset Month Log
               </button>
             </div>
           </div>
           <div>
-            <label className="block text-xs font-bold text-amber-950 mb-1">
+            <label className="block text-xs font-medium text-[#334155] mb-1">
               Custom WhatsApp Template:
             </label>
             <textarea
               rows={3}
               value={feeReminderTemplate}
               onChange={(e) => onUpdateTemplate(e.target.value)}
-              className="w-full p-2.5 rounded-xl border border-amber-300 text-xs bg-white text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
+              className="w-full p-2.5 rounded-lg border border-[#E2E8F0] text-xs bg-[#F8FAFC] text-[#0F172A] font-mono focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
             />
           </div>
         </div>
       )}
 
-      {/* Fee Ledger Table */}
-      <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden flex flex-col flex-1 min-h-[380px] max-h-[calc(100vh-340px)]">
-        <div className="overflow-x-auto overflow-y-auto flex-1">
-          <table className="w-full text-left border-collapse text-xs min-w-[780px]">
-            <thead className="sticky top-0 z-10 bg-slate-50 shadow-xs">
-              <tr className="bg-slate-50 text-slate-600 uppercase text-[10px] border-b border-slate-200">
-                <th className="p-3 font-bold bg-slate-50">Student &amp; Admission #</th>
-                <th className="p-3 font-bold bg-slate-50">Father Name</th>
-                <th className="p-3 font-bold bg-slate-50">{billingMonth} Fee</th>
-                <th className="p-3 font-bold bg-slate-50">Month &amp; Combined Balance</th>
-                <th className="p-3 font-bold bg-slate-50 text-center">Month Status</th>
-                <th className="p-3 font-bold bg-slate-50 text-right">Actions</th>
+      {/* Fee Ledger Container */}
+      <div className="bg-white rounded-xl shadow-xs border border-[#E2E8F0] overflow-hidden flex flex-col max-h-[68dvh] md:max-h-[68dvh] lg:max-h-none min-h-[16rem] lg:flex-1 lg:min-h-[28dvh]">
+        {/* Mobile & Small Tablet Card View (< 768px) */}
+        <div className="md:hidden flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-2.5 sm:p-3 bg-[#F8FAFC]/60">
+          {filteredRows.length === 0 ? (
+            <div className="p-8 text-center text-xs text-[#64748B] bg-white rounded-lg border border-[#E2E8F0]">
+              {students.length === 0
+                ? "No fee records available. Admit students to begin recording payments."
+                : "No fee records found matching your filter criteria."}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+              {filteredRows.map(({ student: s, overview, monthRec, monthStatus }) => {
+                const clsLabel = formatClassLabel(s.class);
+                const monthNet = monthRec ? Number(monthRec.netAmount || 0) : Number(s.fee || 0);
+                const monthPaid = monthRec ? Number(monthRec.paidAmount || 0) : 0;
+                const monthDue = monthRec ? Number(monthRec.remainingAmount || 0) : 0;
+                const totalOutstanding = overview.summary.totalOutstanding;
+                const advanceBalance = overview.summary.advanceBalance;
+                const previousArrears = overview.previousArrears;
+
+                const remMsg = `Assalam-o-Alaikum Respected ${s.father}, fee reminder from ${SCHOOL_INFO.name} for ${s.name} (${clsLabel}, Adm #${s.admNo}) [${billingMonth}]: Monthly fee is Rs.${monthNet.toLocaleString()}, Paid Rs.${monthPaid.toLocaleString()}${previousArrears > 0 ? `, Previous Arrears Rs.${previousArrears.toLocaleString()}` : ""}, Total Balance Due Rs.${totalOutstanding.toLocaleString()}. Kindly clear at earliest. JazakAllah!`;
+                const waURL = buildWhatsAppURL(s.phone, remMsg);
+
+                const badgeCls = !monthRec
+                  ? "bg-slate-100 text-[#64748B] border-[#E2E8F0]"
+                  : monthStatus === "Paid"
+                    ? "bg-green-50 text-[#16A34A] border-green-200"
+                    : monthStatus === "Partial"
+                      ? "bg-amber-50 text-[#D97706] border-amber-200"
+                      : "bg-red-50 text-[#DC2626] border-red-200";
+
+                return (
+                  <div key={`m-fee-${s.id}`} className="p-3.5 space-y-2.5 bg-white rounded-lg border border-[#E2E8F0] shadow-xs flex flex-col justify-between">
+                    <div className="space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {getAvatarHTML(s.photoUrl || s.photo, s.name)}
+                          <div className="min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => onOpenFeeHistoryModal(s)}
+                              className="font-semibold text-sm text-[#0F172A] hover:text-[#2563EB] hover:underline text-left truncate block max-w-full"
+                            >
+                              {s.name}
+                            </button>
+                            <div className="text-[11px] text-[#64748B] truncate">
+                              {clsLabel} • Adm #{s.admNo} • Father: {s.father}
+                            </div>
+                          </div>
+                        </div>
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-medium flex-shrink-0 ${badgeCls}`}>
+                          {monthRec ? monthRec.status : "NOT GENERATED"}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-[11px] bg-[#F8FAFC] p-2.5 rounded-lg border border-[#E2E8F0] tabular-nums">
+                        <div>
+                          <span className="text-[#64748B] block text-[10px]">{billingMonth} Fee</span>
+                          <strong className="font-semibold text-[#0F172A]">
+                            Rs. {monthNet.toLocaleString()}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-[#64748B] block text-[10px]">Month Paid</span>
+                          <strong className="font-semibold text-[#16A34A]">
+                            Rs. {monthPaid.toLocaleString()}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-[#64748B] block text-[10px]">Total Due</span>
+                          <strong className={`font-semibold ${totalOutstanding > 0 ? "text-[#DC2626]" : "text-[#16A34A]"}`}>
+                            Rs. {totalOutstanding.toLocaleString()}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-[#64748B] block text-[10px]">
+                            {advanceBalance > 0 ? "Advance Credit" : previousArrears > 0 ? "Prev Arrears" : "Month Due"}
+                          </span>
+                          <strong className={`font-medium ${advanceBalance > 0 ? "text-[#2563EB]" : previousArrears > 0 ? "text-[#DC2626]" : "text-[#64748B]"}`}>
+                            Rs. {(advanceBalance > 0 ? advanceBalance : previousArrears > 0 ? previousArrears : monthDue).toLocaleString()}
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <div className="flex items-center gap-1.5 flex-1">
+                        <button
+                          type="button"
+                          onClick={() => onOpenPaymentModal(s, billingMonth)}
+                          className="flex-1 inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-medium text-xs transition touch-manipulation"
+                        >
+                          <Icon name="fees" className="w-3.5 h-3.5" />
+                          <span>Pay Fee</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onOpenFeeHistoryModal(s)}
+                          className="inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0F172A] font-medium text-xs transition touch-manipulation"
+                        >
+                          <Icon name="history" className="w-3.5 h-3.5 text-[#64748B]" />
+                          <span>History</span>
+                        </button>
+                      </div>
+                      <ActionsDropdown
+                        items={[
+                          {
+                            label: "Record Payment",
+                            icon: <Icon name="fees" className="w-3.5 h-3.5 text-[#2563EB]" />,
+                            onClick: () => onOpenPaymentModal(s, billingMonth),
+                          },
+                          {
+                            label: "Fee History & Breakdown",
+                            icon: <Icon name="history" className="w-3.5 h-3.5 text-[#2563EB]" />,
+                            onClick: () => onOpenFeeHistoryModal(s),
+                          },
+                          {
+                            label: "Print Fee Receipt",
+                            icon: <Icon name="print" className="w-3.5 h-3.5 text-[#64748B]" />,
+                            onClick: () => onViewFeeReceipt(s, undefined, billingMonth),
+                          },
+                          {
+                            label: "WhatsApp Fee Receipt",
+                            icon: <Icon name="whatsapp" className="w-3.5 h-3.5 text-[#16A34A]" />,
+                            href: buildWhatsAppURL(
+                              s.phone,
+                              buildFeeReceiptWhatsAppMsg(s, undefined, billingMonth)
+                            ),
+                          },
+                          {
+                            label: "WhatsApp Reminder",
+                            icon: <Icon name="whatsapp" className="w-3.5 h-3.5 text-[#16A34A]" />,
+                            href: waURL,
+                          },
+                        ]}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Tablet & Desktop Table (>= 768px) */}
+        <div className="hidden md:block overflow-x-auto overflow-y-auto overscroll-contain flex-1 min-h-0">
+          <table className="w-full text-left border-collapse text-xs min-w-[700px]">
+            <thead className="sticky top-0 z-10 bg-[#F8FAFC]">
+              <tr className="bg-[#F8FAFC] text-[#64748B] uppercase text-[11px] border-b border-[#E2E8F0]">
+                <th className="px-3.5 py-2.5 font-semibold bg-[#F8FAFC]">Student &amp; Admission #</th>
+                <th className="px-3.5 py-2.5 font-semibold bg-[#F8FAFC]">Father Name</th>
+                <th className="px-3.5 py-2.5 font-semibold bg-[#F8FAFC]">{billingMonth} Fee</th>
+                <th className="px-3.5 py-2.5 font-semibold bg-[#F8FAFC]">Month &amp; Combined Balance</th>
+                <th className="px-3.5 py-2.5 font-semibold bg-[#F8FAFC] text-center">Month Status</th>
+                <th className="px-3.5 py-2.5 font-semibold bg-[#F8FAFC] text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E2E8F0]">
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-slate-400">
+                  <td colSpan={6} className="p-8 text-center text-[#64748B]">
                     {students.length === 0
                       ? "No fee records available. Admit students to begin recording payments."
                       : "No fee records found matching your filter criteria."}
@@ -425,62 +571,62 @@ export const FeesView: React.FC<FeesViewProps> = ({
                   const waURL = buildWhatsAppURL(s.phone, remMsg);
 
                   const badgeCls = !monthRec
-                    ? "bg-slate-100 text-slate-600"
+                    ? "bg-slate-100 text-[#64748B] border-[#E2E8F0]"
                     : monthStatus === "Paid"
-                      ? "bg-emerald-100 text-emerald-800"
+                      ? "bg-green-50 text-[#16A34A] border-green-200"
                       : monthStatus === "Partial"
-                        ? "bg-amber-100 text-amber-800"
-                        : "bg-rose-100 text-rose-800";
+                        ? "bg-amber-50 text-[#D97706] border-amber-200"
+                        : "bg-red-50 text-[#DC2626] border-red-200";
 
                   return (
-                    <tr key={s.id} className="hover:bg-slate-50 transition">
-                      <td className="p-3">
+                    <tr key={s.id} className="hover:bg-[#F8FAFC] transition">
+                      <td className="px-3.5 py-3">
                         <div className="flex items-center gap-3">
                           {getAvatarHTML(s.photoUrl || s.photo, s.name)}
                           <div>
                             <button
                               type="button"
                               onClick={() => onOpenFeeHistoryModal(s)}
-                              className="font-bold text-royal-900 hover:underline text-left"
+                              className="font-semibold text-[#0F172A] hover:text-[#2563EB] hover:underline text-left"
                             >
                               {s.name}
                             </button>
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-[11px] text-[#64748B]">
                               {clsLabel} • Adm #{s.admNo} • {s.receiptNo || `REC-${s.id}`}
                             </div>
                           </div>
                         </div>
                       </td>
 
-                      <td className="p-3 font-semibold text-slate-700">{s.father}</td>
+                      <td className="px-3.5 py-3 font-medium text-[#0F172A]">{s.father}</td>
 
-                      <td className="p-3">
+                      <td className="px-3.5 py-3 tabular-nums">
                         {monthRec ? (
                           <>
-                            <div className="font-extrabold text-slate-900">
+                            <div className="font-semibold text-[#0F172A]">
                               Rs. {monthNet.toLocaleString()}
                             </div>
                             {monthAdj !== 0 && (
                               <div
-                                className={`text-[10px] font-semibold ${monthAdj < 0 ? "text-emerald-700" : "text-rose-600"
+                                className={`text-[10px] font-medium ${monthAdj < 0 ? "text-[#16A34A]" : "text-[#DC2626]"
                                   }`}
                               >
                                 Base {monthRec.baseFee} ({monthAdj > 0 ? `+${monthAdj}` : monthAdj})
                               </div>
                             )}
                             {previousArrears > 0 && (
-                              <div className="text-[10px] font-bold text-rose-600 mt-0.5">
+                              <div className="text-[10px] font-medium text-[#DC2626] mt-0.5">
                                 + Prev Arrears: Rs. {previousArrears.toLocaleString()}
                               </div>
                             )}
                           </>
                         ) : (
                           <div>
-                            <span className="text-[11px] font-semibold text-slate-400">
+                            <span className="text-[11px] font-medium text-[#64748B]">
                               Not generated ({Number(s.fee).toLocaleString()}/mo)
                             </span>
                             {previousArrears > 0 && (
-                              <div className="text-[10px] font-bold text-rose-600 mt-0.5">
+                              <div className="text-[10px] font-medium text-[#DC2626] mt-0.5">
                                 Prev Arrears: Rs. {previousArrears.toLocaleString()}
                               </div>
                             )}
@@ -488,33 +634,33 @@ export const FeesView: React.FC<FeesViewProps> = ({
                         )}
                       </td>
 
-                      <td className="p-3 text-xs">
-                        <div className="font-bold text-emerald-700">
+                      <td className="px-3.5 py-3 text-xs tabular-nums">
+                        <div className="font-medium text-[#16A34A]">
                           Month Paid: Rs. {monthPaid.toLocaleString()}
                         </div>
                         {monthRec && (
-                          <div className="text-[11px] font-semibold text-slate-600">
+                          <div className="text-[11px] text-[#64748B]">
                             Month Due: Rs. {monthDue.toLocaleString()}
                           </div>
                         )}
                         <div
-                          className={`font-extrabold mt-0.5 ${totalOutstanding > 0 ? "text-rose-600" : "text-emerald-700"
+                          className={`font-semibold mt-0.5 ${totalOutstanding > 0 ? "text-[#DC2626]" : "text-[#16A34A]"
                             }`}
                         >
                           Total Due: Rs. {totalOutstanding.toLocaleString()}
                         </div>
                         {advanceBalance > 0 && (
-                          <div className="text-[10px] font-extrabold text-sky-700">
+                          <div className="text-[10px] font-medium text-[#2563EB]">
                             Advance Credit: Rs. {advanceBalance.toLocaleString()}
                           </div>
                         )}
                       </td>
 
-                      <td className="p-3 text-center">
-                        <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${badgeCls}`}>
+                      <td className="px-3.5 py-3 text-center">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-medium ${badgeCls}`}>
                           {monthRec ? monthRec.status : "NOT GENERATED"}
                         </span>
-                        <div className="text-[10px] text-slate-500 mt-1">
+                        <div className="text-[10px] text-[#64748B] mt-1">
                           {monthRec?.lastPayDate
                             ? `Paid: ${monthRec.lastPayDate}`
                             : s.payDate
@@ -523,36 +669,37 @@ export const FeesView: React.FC<FeesViewProps> = ({
                         </div>
                       </td>
 
-                      <td className="p-3 text-right">
+                      <td className="px-3.5 py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => onOpenFeeHistoryModal(s)}
-                            className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-royal-800 font-bold text-[11px] transition"
+                            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0F172A] font-medium text-[11px] transition"
                             title="View complete month-wise fee history"
                           >
-                            History
+                            <Icon name="history" className="w-3.5 h-3.5 text-[#64748B]" />
+                            <span>History</span>
                           </button>
                           <ActionsDropdown
                             items={[
                               {
                                 label: "Record Payment",
-                                icon: <Icon name="fees" className="w-3.5 h-3.5 text-royal-700" />,
+                                icon: <Icon name="fees" className="w-3.5 h-3.5 text-[#2563EB]" />,
                                 onClick: () => onOpenPaymentModal(s, billingMonth),
                               },
                               {
                                 label: "Fee History & Breakdown",
-                                icon: <Icon name="eye" className="w-3.5 h-3.5 text-sky-700" />,
+                                icon: <Icon name="history" className="w-3.5 h-3.5 text-[#2563EB]" />,
                                 onClick: () => onOpenFeeHistoryModal(s),
                               },
                               {
                                 label: "Print Fee Receipt",
-                                icon: <Icon name="print" className="w-3.5 h-3.5 text-slate-600" />,
+                                icon: <Icon name="print" className="w-3.5 h-3.5 text-[#64748B]" />,
                                 onClick: () => onViewFeeReceipt(s, undefined, billingMonth),
                               },
                               {
                                 label: "WhatsApp Fee Receipt",
-                                icon: <Icon name="whatsapp" className="w-3.5 h-3.5 text-emerald-600" />,
+                                icon: <Icon name="whatsapp" className="w-3.5 h-3.5 text-[#16A34A]" />,
                                 href: buildWhatsAppURL(
                                   s.phone,
                                   buildFeeReceiptWhatsAppMsg(s, undefined, billingMonth)
@@ -560,7 +707,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
                               },
                               {
                                 label: "WhatsApp Reminder",
-                                icon: <Icon name="whatsapp" className="w-3.5 h-3.5 text-emerald-600" />,
+                                icon: <Icon name="whatsapp" className="w-3.5 h-3.5 text-[#16A34A]" />,
                                 href: waURL,
                               },
                             ]}
@@ -574,11 +721,11 @@ export const FeesView: React.FC<FeesViewProps> = ({
             </tbody>
           </table>
         </div>
-        <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 font-semibold flex flex-wrap justify-between items-center gap-2 flex-shrink-0">
+        <div className="px-4 py-2.5 bg-[#F8FAFC] border-t border-[#E2E8F0] text-xs text-[#64748B] font-medium flex flex-wrap justify-between items-center gap-2 flex-shrink-0">
           <span>
             Showing {filteredRows.length} of {activeStudents.length} active students ({billingMonth})
           </span>
-          <span className="text-[11px] text-slate-400">
+          <span className="text-[11px] text-[#64748B]">
             Oldest unpaid month settled first • Unpaid balances carry forward automatically
           </span>
         </div>

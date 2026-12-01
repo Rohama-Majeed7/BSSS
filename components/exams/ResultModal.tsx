@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { formatClassLabel, calcExamStats } from "@/lib/utils";
+import Icon from "@/components/ui/Icon";
 
 interface ResultModalProps {
   isOpen: boolean;
@@ -45,11 +46,11 @@ export const ResultModal: React.FC<ResultModalProps> = ({
         editResult.subjects && editResult.subjects.length > 0
           ? editResult.subjects
           : [
-              { name: "English", total: 75, obtained: 0 },
-              { name: "Urdu", total: 75, obtained: 0 },
-              { name: "Mathematics", total: 75, obtained: 0 },
-              { name: "Science / Physics", total: 60, obtained: 0 },
-            ]
+            { name: "English", total: 75, obtained: 0 },
+            { name: "Urdu", total: 75, obtained: 0 },
+            { name: "Mathematics", total: 75, obtained: 0 },
+            { name: "Science / Physics", total: 60, obtained: 0 },
+          ]
       );
     } else {
       setStudentId(students[0]?.id || "");
@@ -120,25 +121,26 @@ export const ResultModal: React.FC<ResultModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 my-8 max-h-[90vh] overflow-y-auto">
-        <div className="flex justify-between items-center mb-5 border-b border-slate-100 pb-3">
-          <h3 className="text-lg font-extrabold text-royal-900">
+    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] z-50 flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto">
+      <div className="bg-white rounded-xl max-w-2xl w-full p-4 sm:p-6 shadow-xl border border-[#E2E8F0] my-auto sm:my-8 max-h-[92dvh] overflow-y-auto">
+        <div className="flex justify-between items-center mb-4 border-b border-[#E2E8F0] pb-3.5 gap-2">
+          <h3 className="text-base font-semibold text-[#0F172A] tracking-tight truncate">
             {editResult ? "Edit Exam Record" : "Enter Student Exam Marks"}
           </h3>
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="text-slate-400 hover:text-slate-700 text-2xl font-bold leading-none disabled:opacity-40"
+            aria-label="Close Modal"
+            className="text-[#64748B] hover:text-[#0F172A] p-1.5 rounded-lg hover:bg-[#F8FAFC] transition disabled:opacity-40 inline-flex items-center justify-center flex-shrink-0"
           >
-            &times;
+            <Icon name="close" className="w-4 h-4" />
           </button>
         </div>
 
         {submitError && (
-          <div className="mb-4 px-4 py-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm font-semibold flex items-start gap-2.5">
-            <span className="text-rose-500 font-bold text-base leading-none">⚠</span>
+          <div className="mb-4 px-3.5 py-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[#DC2626] text-xs font-medium flex items-start gap-2">
+            <Icon name="alert" className="w-4 h-4 text-[#DC2626] mt-0.5 flex-shrink-0" />
             <span>{submitError}</span>
           </div>
         )}
@@ -146,12 +148,12 @@ export const ResultModal: React.FC<ResultModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4 text-xs sm:text-sm">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Select Student *</label>
+              <label className="block text-xs font-medium text-[#334155] mb-1">Select Student *</label>
               <select
                 required
                 value={studentId}
                 onChange={(e) => setStudentId(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold focus:outline-none focus:ring-2 focus:ring-royal-500"
+                className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] font-medium focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
               >
                 <option value="">-- Choose Student --</option>
                 {students.map((s) => (
@@ -162,12 +164,12 @@ export const ResultModal: React.FC<ResultModalProps> = ({
               </select>
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Exam Term *</label>
+              <label className="block text-xs font-medium text-[#334155] mb-1">Exam Term *</label>
               <select
                 required
                 value={term}
                 onChange={(e) => setTerm(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold focus:outline-none focus:ring-2 focus:ring-royal-500"
+                className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] font-medium focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
               >
                 <option value="1st Term">1st Term Examination</option>
                 <option value="Mid Term">Mid Term Examination</option>
@@ -179,64 +181,68 @@ export const ResultModal: React.FC<ResultModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Exam Date *</label>
+              <label className="block text-xs font-medium text-[#334155] mb-1">Exam Date *</label>
               <input
                 type="date"
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-royal-500"
+                className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Class Position / Rank</label>
+              <label className="block text-xs font-medium text-[#334155] mb-1">Class Position / Rank</label>
               <input
                 type="text"
                 value={rank}
                 onChange={(e) => setRank(e.target.value)}
                 placeholder="e.g. 1st in Class"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-royal-500"
+                className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Teacher Remarks</label>
+              <label className="block text-xs font-medium text-[#334155] mb-1">Teacher Remarks</label>
               <input
                 type="text"
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
                 placeholder="e.g. Outstanding performance!"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-royal-500"
+                className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
               />
             </div>
           </div>
 
           {/* Dynamic Subject Marks */}
-          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="font-extrabold text-royal-900 text-xs">
+          <div className="p-3 sm:p-4 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0] space-y-3">
+            <div className="flex flex-wrap justify-between items-center gap-2">
+              <span className="font-semibold text-[#0F172A] text-xs">
                 Subject-Wise Marks Breakdown
               </span>
               <button
                 type="button"
                 onClick={handleAddSubject}
-                className="px-3 py-1 rounded-lg bg-royal-800 hover:bg-royal-900 text-white font-bold text-xs"
+                className="inline-flex items-center gap-1 h-8 sm:h-7 px-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium text-xs transition touch-manipulation"
               >
-                + Add Subject
+                <Icon name="plus" className="w-3.5 h-3.5" />
+                <span>Add Subject</span>
               </button>
             </div>
 
-            <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-[32dvh] overflow-y-auto pr-0.5">
               {subjects.map((sub, idx) => (
-                <div key={idx} className="flex items-center gap-2">
+                <div
+                  key={idx}
+                  className="grid grid-cols-[1fr_1fr_auto] sm:flex sm:items-center gap-2 bg-white sm:bg-transparent p-2 sm:p-0 rounded-lg sm:rounded-none border border-[#E2E8F0] sm:border-0"
+                >
                   <input
                     type="text"
                     required
                     value={sub.name}
                     onChange={(e) => handleSubjectChange(idx, "name", e.target.value)}
                     placeholder="Subject Name"
-                    className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-royal-500"
+                    className="col-span-3 sm:flex-1 h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
                   />
-                  <div className="w-24">
+                  <div className="w-full sm:w-24">
                     <input
                       type="number"
                       required
@@ -244,10 +250,10 @@ export const ResultModal: React.FC<ResultModalProps> = ({
                       value={sub.total}
                       onChange={(e) => handleSubjectChange(idx, "total", e.target.value)}
                       placeholder="Total"
-                      className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs text-center font-bold focus:outline-none focus:ring-2 focus:ring-royal-500"
+                      className="w-full h-9 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs text-center font-medium text-[#0F172A] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
                     />
                   </div>
-                  <div className="w-24">
+                  <div className="w-full sm:w-24">
                     <input
                       type="number"
                       required
@@ -256,40 +262,40 @@ export const ResultModal: React.FC<ResultModalProps> = ({
                       value={sub.obtained}
                       onChange={(e) => handleSubjectChange(idx, "obtained", e.target.value)}
                       placeholder="Obt"
-                      className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs text-center font-bold text-royal-900 focus:outline-none focus:ring-2 focus:ring-royal-500"
+                      className="w-full h-9 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs text-center font-semibold text-[#0F172A] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={() => handleRemoveSubject(idx)}
-                    className="text-rose-500 hover:text-rose-700 px-2 text-base font-bold"
+                    aria-label="Remove Subject"
+                    className="w-9 h-9 text-[#DC2626] hover:text-red-700 rounded-lg hover:bg-rose-50 transition inline-flex items-center justify-center flex-shrink-0 touch-manipulation"
                   >
-                    &times;
+                    <Icon name="close" className="w-4 h-4" />
                   </button>
                 </div>
               ))}
             </div>
 
             {/* Live Calculation Chips */}
-            <div className="grid grid-cols-4 gap-2 pt-2 border-t border-slate-200 text-center font-bold text-xs">
-              <div className="p-2 rounded-xl bg-white border border-slate-200">
-                <span className="block text-[10px] text-slate-500 uppercase">Total Marks</span>
-                <span className="text-royal-900 font-extrabold">{stats.total}</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-[#E2E8F0] text-center text-xs">
+              <div className="p-2 rounded-lg bg-white border border-[#E2E8F0]">
+                <span className="block text-[10px] text-[#64748B] font-medium uppercase">Total Marks</span>
+                <span className="text-[#0F172A] font-semibold tabular-nums">{stats.total}</span>
               </div>
-              <div className="p-2 rounded-xl bg-white border border-slate-200">
-                <span className="block text-[10px] text-slate-500 uppercase">Obtained</span>
-                <span className="text-emerald-700 font-extrabold">{stats.obtained}</span>
+              <div className="p-2 rounded-lg bg-white border border-[#E2E8F0]">
+                <span className="block text-[10px] text-[#64748B] font-medium uppercase">Obtained</span>
+                <span className="text-[#16A34A] font-semibold tabular-nums">{stats.obtained}</span>
               </div>
-              <div className="p-2 rounded-xl bg-white border border-slate-200">
-                <span className="block text-[10px] text-slate-500 uppercase">Percentage</span>
-                <span className="text-sky-700 font-extrabold">{stats.pct}%</span>
+              <div className="p-2 rounded-lg bg-white border border-[#E2E8F0]">
+                <span className="block text-[10px] text-[#64748B] font-medium uppercase">Percentage</span>
+                <span className="text-[#2563EB] font-semibold tabular-nums">{stats.pct}%</span>
               </div>
-              <div className="p-2 rounded-xl bg-white border border-slate-200">
-                <span className="block text-[10px] text-slate-500 uppercase">Grade &amp; Result</span>
+              <div className="p-2 rounded-lg bg-white border border-[#E2E8F0]">
+                <span className="block text-[10px] text-[#64748B] font-medium uppercase">Grade &amp; Result</span>
                 <span
-                  className={`font-extrabold ${
-                    stats.status === "Passed" ? "text-emerald-700" : "text-rose-600"
-                  }`}
+                  className={`font-semibold ${stats.status === "Passed" ? "text-[#16A34A]" : "text-[#DC2626]"
+                    }`}
                 >
                   {stats.grade} ({stats.status})
                 </span>
@@ -297,25 +303,24 @@ export const ResultModal: React.FC<ResultModalProps> = ({
             </div>
           </div>
 
-          <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
+          <div className="pt-4 flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40"
+              className="w-full sm:w-auto h-10 sm:h-9 px-4 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-medium text-[#334155] transition disabled:opacity-40 touch-manipulation"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-6 py-2 rounded-xl bg-gold-400 hover:bg-gold-300 text-royal-950 font-extrabold shadow-md transition disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2"
+              className="w-full sm:w-auto h-10 sm:h-9 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium transition disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 touch-manipulation"
             >
-              {isSubmitting && (
-                <svg className="animate-spin w-4 h-4 text-royal-950" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
+              {isSubmitting ? (
+                <Icon name="loader" className="animate-spin w-4 h-4 text-white" />
+              ) : (
+                <Icon name="save" className="w-4 h-4 text-white" />
               )}
               {isSubmitting ? "Saving Marks…" : "Save Exam Result"}
             </button>

@@ -628,7 +628,7 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
   };
 
   return (
-    <div className="min-h-screen lg:h-screen flex flex-col lg:flex-row bg-slate-100 text-slate-800 antialiased lg:overflow-hidden">
+    <div className="min-h-dvh lg:h-dvh w-full flex flex-col lg:flex-row bg-[#F8FAFC] text-[#0F172A] antialiased overflow-x-hidden lg:overflow-hidden">
       {/* Sidebar Navigation - Fixed height on desktop */}
       <Sidebar
         activeTab={activeTab}
@@ -656,7 +656,7 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
       />
 
       {/* Main Workspace - Scrollable content area with sticky header */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-x-hidden min-h-screen lg:h-screen lg:overflow-hidden">
+      <main className="flex-1 flex flex-col w-full min-w-0 overflow-x-hidden min-h-dvh lg:h-full lg:overflow-hidden">
         <Header
           pageTitle={tabTitles[activeTab] || "School Management System"}
           onExportExcel={handleExportExcel}
@@ -670,7 +670,7 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
         />
 
         {/* Viewport Content Panel */}
-        <div className="flex-1 overflow-y-auto min-h-0 flex flex-col">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden w-full min-w-0 min-h-0 flex flex-col">
           {/* Tab 1: Dashboard */}
           {activeTab === "dashboard" && (
             <DashboardView

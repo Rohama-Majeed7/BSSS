@@ -160,7 +160,7 @@ export const ActionsDropdown: React.FC<ActionsDropdownProps> = ({
       ref={menuRef}
       role="menu"
       aria-orientation="vertical"
-      className="fixed z-[9999] min-w-[185px] max-w-[calc(100vw-24px)] sm:max-w-[250px] bg-white rounded-2xl shadow-xl border border-slate-200/90 py-1.5 overflow-hidden text-xs font-semibold select-none animate-in fade-in duration-100"
+      className="fixed z-[9999] min-w-[185px] max-w-[calc(100vw-24px)] sm:max-w-[250px] bg-white rounded-xl shadow-lg border border-[#E2E8F0] py-1.5 overflow-hidden text-xs font-medium select-none"
       style={{
         top: coords.top !== undefined ? `${coords.top}px` : undefined,
         bottom: coords.bottom !== undefined ? `${coords.bottom}px` : undefined,
@@ -169,20 +169,19 @@ export const ActionsDropdown: React.FC<ActionsDropdownProps> = ({
       }}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-slate-100 mb-1 flex items-center justify-between">
+      <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#64748B] border-b border-[#E2E8F0] mb-1 flex items-center justify-between">
         <span>Actions</span>
         <span className="text-[9px] font-normal lowercase opacity-70">menu</span>
       </div>
 
-      <div className="py-0.5 space-y-0.5 max-h-[280px] overflow-y-auto">
+      <div className="px-1 py-0.5 space-y-0.5 max-h-[280px] overflow-y-auto">
         {validItems.map((item, idx) => {
-          const itemClasses = `w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-xl transition text-xs font-bold ${
-            item.disabled
-              ? "opacity-40 cursor-not-allowed"
-              : item.danger
-              ? "text-rose-600 hover:bg-rose-50 hover:text-rose-700 active:bg-rose-100"
-              : "text-slate-700 hover:bg-slate-100 hover:text-royal-900 active:bg-slate-200"
-          }`;
+          const itemClasses = `w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition text-xs font-medium ${item.disabled
+            ? "opacity-40 cursor-not-allowed"
+            : item.danger
+              ? "text-[#DC2626] hover:bg-red-50 active:bg-red-100"
+              : "text-[#0F172A] hover:bg-[#EFF6FF] hover:text-[#2563EB] active:bg-blue-100"
+            }`;
 
           if (item.href) {
             return (
@@ -229,9 +228,8 @@ export const ActionsDropdown: React.FC<ActionsDropdownProps> = ({
         aria-haspopup="true"
         aria-expanded={isOpen}
         onClick={handleToggle}
-        className={`inline-flex items-center justify-center w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 hover:text-royal-900 transition shadow-xs focus:outline-none focus:ring-2 focus:ring-royal-500 touch-manipulation ${
-          isOpen ? "bg-slate-100 text-royal-900 ring-2 ring-royal-500" : ""
-        } ${buttonClassName}`}
+        className={`inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#64748B] hover:text-[#0F172A] transition shadow-xs focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 touch-manipulation ${isOpen ? "bg-[#EFF6FF] text-[#2563EB] border-blue-200 ring-2 ring-[#2563EB]/20" : ""
+          } ${buttonClassName}`}
       >
         <Icon name="more-vertical" className="w-4 h-4 text-current" />
       </button>

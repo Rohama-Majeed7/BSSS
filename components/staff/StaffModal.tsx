@@ -224,34 +224,35 @@ export const StaffModal: React.FC<StaffModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 my-8 max-h-[90vh] overflow-y-auto">
-        <div className="flex justify-between items-center mb-5 border-b border-slate-100 pb-3">
-          <h3 className="text-lg font-extrabold text-royal-900">
+    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] z-50 flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto">
+      <div className="bg-white rounded-xl max-w-xl w-full p-4 sm:p-6 shadow-xl border border-[#E2E8F0] my-auto sm:my-8 max-h-[92dvh] overflow-y-auto">
+        <div className="flex justify-between items-center mb-4 border-b border-[#E2E8F0] pb-3.5 gap-2">
+          <h3 className="text-base font-semibold text-[#0F172A] tracking-tight truncate">
             {editTeacher ? `Edit Faculty — ${editTeacher.name}` : "Add Teacher / Staff"}
           </h3>
           <button
             type="button"
             onClick={handleModalClose}
             disabled={isSubmitting || isUploadingPhoto || isRemovingPhoto}
-            className="text-slate-400 hover:text-slate-700 text-2xl font-bold leading-none disabled:opacity-40"
+            aria-label="Close Modal"
+            className="text-[#64748B] hover:text-[#0F172A] p-1.5 rounded-lg hover:bg-[#F8FAFC] transition disabled:opacity-40 inline-flex items-center justify-center flex-shrink-0"
           >
-            &times;
+            <Icon name="close" className="w-4 h-4" />
           </button>
         </div>
 
         {submitError && (
-          <div className="mb-4 px-4 py-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm font-semibold flex items-start gap-2.5">
-            <span className="text-rose-500 font-bold text-base leading-none">⚠</span>
+          <div className="mb-4 px-3.5 py-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[#DC2626] text-xs font-medium flex items-start gap-2">
+            <Icon name="alert" className="w-4 h-4 text-[#DC2626] mt-0.5 flex-shrink-0" />
             <span>{submitError}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs sm:text-sm">
           {/* Faculty / Staff Photo Upload Section */}
-          <div className="p-3.5 bg-slate-50 border border-purple-200 rounded-2xl flex flex-col sm:flex-row items-center sm:items-start gap-4">
+          <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg flex flex-col sm:flex-row items-center sm:items-start gap-4">
             <div className="relative flex-shrink-0">
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-dashed border-purple-300 bg-white overflow-hidden shadow-inner flex items-center justify-center">
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-lg border border-dashed border-[#CBD5E1] bg-white overflow-hidden flex items-center justify-center">
                 {photo && photo.trim() ? (
                   <img
                     src={photo}
@@ -261,10 +262,10 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                   />
                 ) : (
                   <div className="text-center p-2">
-                    <span className="text-lg sm:text-xl font-extrabold text-purple-700 tracking-wider">
+                    <span className="text-base sm:text-lg font-semibold text-[#2563EB] tracking-wider">
                       {name.trim() ? getNameInitials(name) : "BSS"}
                     </span>
-                    <span className="block text-[9px] text-slate-400 font-bold mt-0.5">
+                    <span className="block text-[10px] text-[#64748B] font-medium mt-0.5">
                       No Photo
                     </span>
                   </div>
@@ -274,7 +275,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
 
             <div className="flex-1 text-center sm:text-left space-y-2 w-full">
               <div>
-                <label className="block text-xs font-extrabold text-purple-950 uppercase tracking-wider">
+                <label className="block text-[11px] font-semibold text-[#334155] uppercase tracking-wider">
                   Faculty Photo (For ID Card &amp; Records)
                 </label>
 
@@ -288,13 +289,13 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                 className="hidden"
               />
 
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-0.5">
                 {!(photo || photoKey) || isUploadingPhoto ? (
                   <button
                     type="button"
                     disabled={isUploadingPhoto || isRemovingPhoto || isSubmitting}
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-3.5 py-1.5 rounded-xl bg-purple-800 hover:bg-purple-900 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition disabled:opacity-50"
+                    className="h-8 px-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium text-xs flex items-center gap-1.5 transition disabled:opacity-50"
                   >
                     <Icon name="camera" className="w-3.5 h-3.5" />
                     <span>{isUploadingPhoto ? "Uploading..." : "Upload Photo"}</span>
@@ -304,33 +305,31 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                     type="button"
                     disabled={isRemovingPhoto || isSubmitting}
                     onClick={handleRemovePhoto}
-                    className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs flex items-center gap-1.5 transition disabled:opacity-50"
+                    className="h-8 px-3 rounded-lg bg-white hover:bg-rose-50 text-[#DC2626] border border-rose-200 font-medium text-xs flex items-center gap-1.5 transition disabled:opacity-50"
                   >
-                    <Icon name="trash" className="w-3.5 h-3.5 text-rose-600" />
+                    <Icon name="trash" className="w-3.5 h-3.5 text-[#DC2626]" />
                     <span>{isRemovingPhoto ? "Removing..." : "Remove Photo"}</span>
                   </button>
                 )}
 
                 {isUploadingPhoto && (
-                  <span className="text-[11px] text-purple-700 font-bold flex items-center gap-1.5">
-                    <svg className="animate-spin w-3.5 h-3.5 text-purple-700" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                    </svg>
+                  <span className="text-[11px] text-[#2563EB] font-medium flex items-center gap-1.5">
+                    <Icon name="loader" className="animate-spin w-3.5 h-3.5 text-[#2563EB]" />
                     Uploading ....
                   </span>
                 )}
 
                 {!isUploadingPhoto && (
-                  <span className="text-[10px] text-slate-400 font-medium">
+                  <span className="text-[11px] text-[#64748B]">
                     PNG, JPG or WebP (Auto-optimized)
                   </span>
                 )}
               </div>
 
               {photoError && (
-                <p className="text-[11px] font-bold text-rose-600 mt-1">
-                  ⚠ {photoError}
+                <p className="text-[11px] font-medium text-[#DC2626] mt-1 flex items-center gap-1.5">
+                  <Icon name="alert" className="w-3.5 h-3.5 text-[#DC2626]" />
+                  <span>{photoError}</span>
                 </p>
               )}
             </div>
@@ -338,32 +337,32 @@ export const StaffModal: React.FC<StaffModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Full Name *</label>
+              <label className="block text-xs font-medium text-[#334155] mb-1">Full Name *</label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Sir Muhammad Tariq"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-royal-500"
+                className="w-full h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Designation *</label>
+              <label className="block text-xs font-medium text-[#334155] mb-1">Designation *</label>
               <input
                 type="text"
                 required
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
                 placeholder="e.g. Senior Science Teacher"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-royal-500"
+                className="w-full h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-bold text-slate-700 mb-1">CNIC No. *</label>
+              <label className="block text-xs font-medium text-[#334155] mb-1">CNIC No. *</label>
               <input
                 type="text"
                 inputMode="numeric"
@@ -372,72 +371,72 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                 value={cnic}
                 onChange={(e) => setCnic(formatCNIC(e.target.value))}
                 placeholder="32303-1234567-1"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-royal-500 font-mono"
+                className="w-full h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] font-mono"
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Phone / WhatsApp *</label>
+              <label className="block text-xs font-medium text-[#334155] mb-1">Phone / WhatsApp *</label>
               <input
                 type="tel"
                 required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="03001234567"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-royal-500 font-mono"
+                className="w-full h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] font-mono"
               />
             </div>
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Residential Address</label>
+            <label className="block text-xs font-medium text-[#334155] mb-1">Residential Address</label>
             <input
               type="text"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="e.g. Basti Jaisal Wain, Jhang Road, Muzaffargarh"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-royal-500"
+              className="w-full h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Monthly Salary (Rs.) *</label>
+              <label className="block text-xs font-medium text-[#334155] mb-1">Monthly Salary (Rs.) *</label>
               <input
                 type="number"
                 required
                 min={0}
                 value={basic}
                 onChange={(e) => setBasic(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-royal-500 font-bold"
+                className="w-full h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] font-semibold tabular-nums"
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Allowances (Rs.)</label>
+              <label className="block text-xs font-medium text-[#334155] mb-1">Allowances (Rs.)</label>
               <input
                 type="number"
                 value={allowance}
                 onChange={(e) => setAllowance(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-royal-500"
+                className="w-full h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] tabular-nums"
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Deductions (Rs.)</label>
+              <label className="block text-xs font-medium text-[#334155] mb-1">Deductions (Rs.)</label>
               <input
                 type="number"
                 value={deduction}
                 onChange={(e) => setDeduction(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-royal-500"
+                className="w-full h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] tabular-nums"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Daily Attendance Status</label>
+              <label className="block text-xs font-medium text-[#334155] mb-1">Daily Attendance Status</label>
               <select
                 value={att}
                 onChange={(e) => setAtt(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-royal-500"
+                className="w-full h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
               >
                 <option value="Present">Present</option>
                 <option value="Absent">Absent</option>
@@ -445,11 +444,11 @@ export const StaffModal: React.FC<StaffModalProps> = ({
               </select>
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Salary Payment Status</label>
+              <label className="block text-xs font-medium text-[#334155] mb-1">Salary Payment Status</label>
               <select
                 value={payStatus}
                 onChange={(e) => setPayStatus(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-royal-500"
+                className="w-full h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm font-medium text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
               >
                 <option value="Unpaid">Unpaid</option>
                 <option value="Paid">Paid</option>
@@ -457,25 +456,24 @@ export const StaffModal: React.FC<StaffModalProps> = ({
             </div>
           </div>
 
-          <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
+          <div className="pt-4 flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={handleModalClose}
               disabled={isSubmitting || isUploadingPhoto || isRemovingPhoto}
-              className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40"
+              className="w-full sm:w-auto h-10 sm:h-9 px-4 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-medium text-[#334155] transition disabled:opacity-40 touch-manipulation"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting || isUploadingPhoto || isRemovingPhoto}
-              className="px-6 py-2.5 rounded-xl bg-purple-900 hover:bg-purple-950 text-white font-bold shadow-md transition disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2"
+              className="w-full sm:w-auto h-10 sm:h-9 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium transition disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 touch-manipulation"
             >
-              {isSubmitting && (
-                <svg className="animate-spin w-4 h-4 text-white" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
+              {isSubmitting ? (
+                <Icon name="loader" className="animate-spin w-4 h-4 text-white" />
+              ) : (
+                <Icon name="save" className="w-4 h-4 text-white" />
               )}
               {isSubmitting ? "Saving Faculty…" : "Save Faculty Record"}
             </button>

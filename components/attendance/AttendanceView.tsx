@@ -59,33 +59,32 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         <img
           src={photo}
           alt={name}
-          className="w-9 h-9 rounded-full object-cover border border-royal-200 shadow-sm flex-shrink-0"
+          className="w-9 h-9 rounded-full object-cover border border-[#E2E8F0] flex-shrink-0"
         />
       );
     }
     return (
-      <div className="w-9 h-9 rounded-full bg-royal-100 text-royal-800 border border-royal-200 font-extrabold flex items-center justify-center text-[11px] tracking-wider shadow-sm flex-shrink-0">
+      <div className="w-9 h-9 rounded-full bg-[#EFF6FF] text-[#2563EB] border border-blue-200 font-semibold flex items-center justify-center text-[11px] tracking-wider flex-shrink-0">
         {getNameInitials(name)}
       </div>
     );
   };
 
   return (
-    <section className="tab-panel p-3 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
+    <section className="tab-panel p-3.5 sm:p-6 lg:p-8 flex flex-col gap-4 sm:gap-5 max-w-[1600px] mx-auto w-full min-w-0 lg:flex-1 lg:min-h-0">
       {/* Top Filter Bar */}
-      <div className="bg-white p-4 sm:p-5 rounded-3xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-
-        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+      <div className="bg-white p-3.5 sm:p-5 rounded-xl shadow-xs border border-[#E2E8F0] flex-shrink-0">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full">
           <input
             type="date"
             value={date}
             onChange={(e) => handleDateChange(e.target.value)}
-            className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs bg-white font-semibold focus:outline-none focus:ring-2 focus:ring-royal-500"
+            className="h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] text-xs bg-white font-medium text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] w-full sm:w-auto"
           />
           <select
             value={classFilter}
             onChange={(e) => setClassFilter(e.target.value)}
-            className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-royal-500"
+            className="h-10 sm:h-9 px-3 rounded-lg border border-[#E2E8F0] text-xs bg-white text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] w-full sm:w-auto"
           >
             <option value="">All 14 Classes</option>
             {SCHOOL_CLASSES.map((c) => (
@@ -97,16 +96,18 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           <button
             type="button"
             onClick={() => handleMarkAll("Present")}
-            className="px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-xs transition"
+            className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3 rounded-lg bg-green-50 hover:bg-green-100 text-[#16A34A] border border-green-200 font-medium text-xs transition w-full sm:w-auto touch-manipulation"
           >
-            All Present
+            <Icon name="check-circle" className="w-3.5 h-3.5" />
+            <span>All Present</span>
           </button>
           <button
             type="button"
             onClick={() => handleMarkAll("Absent")}
-            className="px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-xs transition"
+            className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3 rounded-lg bg-red-50 hover:bg-red-100 text-[#DC2626] border border-red-200 font-medium text-xs transition w-full sm:w-auto touch-manipulation"
           >
-            All Absent
+            <Icon name="alert" className="w-3.5 h-3.5" />
+            <span>All Absent</span>
           </button>
           <button
             type="button"
@@ -114,37 +115,135 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               onSaveAttendance(date, localDateMap);
               onShowToast("Daily attendance saved!");
             }}
-            className="px-4 py-2 rounded-xl bg-royal-800 hover:bg-royal-900 text-white font-bold text-xs transition"
+            className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-medium text-xs shadow-xs transition w-full sm:w-auto touch-manipulation"
           >
-            Save Attendance
+            <Icon name="save" className="w-3.5 h-3.5" />
+            <span>Save Attendance</span>
           </button>
           <button
             type="button"
             onClick={onPrintSheet}
-            className="px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs transition"
+            className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3 rounded-lg bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#0F172A] font-medium text-xs transition w-full sm:w-auto touch-manipulation"
           >
-            Print Sheet
+            <Icon name="print" className="w-3.5 h-3.5 text-[#64748B]" />
+            <span>Print Sheet</span>
           </button>
         </div>
       </div>
 
-      {/* Attendance Table */}
-      <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden flex flex-col flex-1 min-h-[380px] max-h-[calc(100vh-270px)] sm:max-h-[calc(100vh-290px)]">
-        <div className="overflow-x-auto overflow-y-auto flex-1">
-          <table className="w-full text-left border-collapse text-xs min-w-[620px]">
-            <thead className="sticky top-0 z-10 bg-slate-50 shadow-xs">
-              <tr className="bg-slate-50 text-slate-600 uppercase text-[10px] border-b border-slate-200">
-                <th className="p-3 font-bold bg-slate-50">Student Name &amp; Father</th>
-                <th className="p-3 font-bold bg-slate-50">Class</th>
-                <th className="p-3 font-bold bg-slate-50">Parent Phone</th>
-                <th className="p-3 font-bold bg-slate-50 text-center">Attendance Status</th>
-                <th className="p-3 font-bold bg-slate-50 text-right">Actions</th>
+      {/* Attendance Register */}
+      <div className="bg-white rounded-xl shadow-xs border border-[#E2E8F0] overflow-hidden flex flex-col max-h-[66dvh] md:max-h-[68dvh] lg:max-h-none min-h-[16rem] lg:flex-1 lg:min-h-[14rem]">
+        {/* Mobile & Small Tablet Card View (< 768px) */}
+        <div className="md:hidden flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-2.5 sm:p-3 bg-[#F8FAFC]/60">
+          {activeStudents.length === 0 ? (
+            <div className="p-8 text-center text-xs text-[#64748B] bg-white rounded-lg border border-[#E2E8F0]">
+              No attendance records available. Please admit active students first.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+              {activeStudents.map((s) => {
+                const st = localDateMap[s.id] || "Present";
+                const clsLabel = formatClassLabel(s.class);
+                const absentMsg = `Assalam-o-Alaikum Respected ${s.father}, urgent attendance alert from ${SCHOOL_INFO.name} (EMIS: ${SCHOOL_INFO.emis}), Muzaffargarh: Your child ${s.name} (${clsLabel}, Adm #${s.admNo}) is ABSENT from school today (${date}). Please inform the school office.`;
+                const waURL = buildWhatsAppURL(s.phone, absentMsg);
+
+                return (
+                  <div key={`m-att-${s.id}`} className="p-3.5 space-y-2.5 bg-white rounded-lg border border-[#E2E8F0] shadow-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {getAvatarHTML(s.photoUrl || s.photo, s.name)}
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm text-[#0F172A] truncate">
+                            {s.name}{" "}
+                            <span className="text-[11px] font-mono font-normal text-[#64748B]">
+                              (Adm #{s.admNo})
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#64748B] truncate">
+                            {clsLabel} • Father: {s.father}
+                          </div>
+                        </div>
+                      </div>
+                      <ActionsDropdown
+                        items={[
+                          {
+                            label: "WhatsApp Absent Alert",
+                            icon: <Icon name="whatsapp" className="w-3.5 h-3.5 text-emerald-600" />,
+                            href: waURL,
+                          },
+                          {
+                            label: "Mark as Present",
+                            icon: <Icon name="check" className="w-3.5 h-3.5 text-emerald-600" />,
+                            onClick: () => handleSetStatus(s.id, "Present"),
+                          },
+                          {
+                            label: "Mark as Absent",
+                            icon: <Icon name="alert" className="w-3.5 h-3.5 text-rose-600" />,
+                            onClick: () => handleSetStatus(s.id, "Absent"),
+                          },
+                          {
+                            label: "Mark as Leave",
+                            icon: <Icon name="attendance" className="w-3.5 h-3.5 text-amber-600" />,
+                            onClick: () => handleSetStatus(s.id, "Leave"),
+                          },
+                        ]}
+                      />
+                    </div>
+                    <div className="grid grid-cols-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-1 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleSetStatus(s.id, "Present")}
+                        className={`py-2 rounded-md text-xs font-medium transition touch-manipulation ${st === "Present"
+                          ? "bg-[#16A34A] text-white shadow-xs"
+                          : "text-[#64748B] hover:bg-white hover:text-[#0F172A]"
+                          }`}
+                      >
+                        Present
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSetStatus(s.id, "Absent")}
+                        className={`py-2 rounded-md text-xs font-medium transition touch-manipulation ${st === "Absent"
+                          ? "bg-[#DC2626] text-white shadow-xs"
+                          : "text-[#64748B] hover:bg-white hover:text-[#0F172A]"
+                          }`}
+                      >
+                        Absent
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSetStatus(s.id, "Leave")}
+                        className={`py-2 rounded-md text-xs font-medium transition touch-manipulation ${st === "Leave"
+                          ? "bg-[#D97706] text-white shadow-xs"
+                          : "text-[#64748B] hover:bg-white hover:text-[#0F172A]"
+                          }`}
+                      >
+                        Leave
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Tablet & Desktop Table (>= 768px) */}
+        <div className="hidden md:block overflow-x-auto overflow-y-auto overscroll-contain flex-1 min-h-0">
+          <table className="w-full text-left border-collapse text-xs min-w-[600px]">
+            <thead className="sticky top-0 z-10 bg-[#F8FAFC]">
+              <tr className="bg-[#F8FAFC] text-[#64748B] uppercase text-[11px] border-b border-[#E2E8F0]">
+                <th className="px-3.5 py-2.5 font-semibold bg-[#F8FAFC]">Student Name &amp; Father</th>
+                <th className="px-3.5 py-2.5 font-semibold bg-[#F8FAFC]">Class</th>
+                <th className="px-3.5 py-2.5 font-semibold bg-[#F8FAFC]">Parent Phone</th>
+                <th className="px-3.5 py-2.5 font-semibold bg-[#F8FAFC] text-center">Attendance Status</th>
+                <th className="px-3.5 py-2.5 font-semibold bg-[#F8FAFC] text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E2E8F0]">
               {activeStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="p-8 text-center text-slate-400">
+                  <td colSpan={5} className="p-8 text-center text-[#64748B]">
                     No attendance records available. Please admit active students first.
                   </td>
                 </tr>
@@ -156,34 +255,34 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   const waURL = buildWhatsAppURL(s.phone, absentMsg);
 
                   return (
-                    <tr key={s.id} className="hover:bg-slate-50 transition">
-                      <td className="p-3">
+                    <tr key={s.id} className="hover:bg-[#F8FAFC] transition">
+                      <td className="px-3.5 py-3">
                         <div className="flex items-center gap-3">
                           {getAvatarHTML(s.photoUrl || s.photo, s.name)}
                           <div>
-                            <div className="font-bold text-royal-900">
+                            <div className="font-semibold text-[#0F172A]">
                               {s.name}{" "}
-                              <span className="text-[11px] font-mono text-sky-800">
+                              <span className="text-[11px] font-mono font-normal text-[#64748B]">
                                 (Adm #{s.admNo})
                               </span>
                             </div>
-                            <div className="text-[11px] text-slate-500">Father: {s.father}</div>
+                            <div className="text-[11px] text-[#64748B]">Father: {s.father}</div>
                           </div>
                         </div>
                       </td>
 
-                      <td className="p-3 font-extrabold text-royal-800">{clsLabel}</td>
+                      <td className="px-3.5 py-3 font-medium text-[#0F172A]">{clsLabel}</td>
 
-                      <td className="p-3 font-mono text-xs text-slate-700">{s.phone}</td>
+                      <td className="px-3.5 py-3 font-mono text-xs text-[#64748B]">{s.phone}</td>
 
-                      <td className="p-3 text-center">
-                        <div className="inline-flex rounded-xl bg-slate-100 p-1 gap-1">
+                      <td className="px-3.5 py-3 text-center">
+                        <div className="inline-flex rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-0.5 gap-1">
                           <button
                             type="button"
                             onClick={() => handleSetStatus(s.id, "Present")}
-                            className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-extrabold transition ${st === "Present"
-                              ? "bg-emerald-600 text-white shadow-sm"
-                              : "text-slate-600 hover:bg-white"
+                            className={`px-2.5 sm:px-3 py-1 rounded-md text-xs font-medium transition ${st === "Present"
+                              ? "bg-[#16A34A] text-white shadow-xs"
+                              : "text-[#64748B] hover:bg-white hover:text-[#0F172A]"
                               }`}
                           >
                             Present
@@ -191,9 +290,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleSetStatus(s.id, "Absent")}
-                            className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-extrabold transition ${st === "Absent"
-                              ? "bg-rose-600 text-white shadow-sm"
-                              : "text-slate-600 hover:bg-white"
+                            className={`px-2.5 sm:px-3 py-1 rounded-md text-xs font-medium transition ${st === "Absent"
+                              ? "bg-[#DC2626] text-white shadow-xs"
+                              : "text-[#64748B] hover:bg-white hover:text-[#0F172A]"
                               }`}
                           >
                             Absent
@@ -201,9 +300,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleSetStatus(s.id, "Leave")}
-                            className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-extrabold transition ${st === "Leave"
-                              ? "bg-amber-500 text-royal-950 shadow-sm"
-                              : "text-slate-600 hover:bg-white"
+                            className={`px-2.5 sm:px-3 py-1 rounded-md text-xs font-medium transition ${st === "Leave"
+                              ? "bg-[#D97706] text-white shadow-xs"
+                              : "text-[#64748B] hover:bg-white hover:text-[#0F172A]"
                               }`}
                           >
                             Leave
@@ -211,7 +310,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                         </div>
                       </td>
 
-                      <td className="p-3 text-right">
+                      <td className="px-3.5 py-3 text-right">
                         <ActionsDropdown
                           items={[
                             {
@@ -244,9 +343,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
             </tbody>
           </table>
         </div>
-        <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 font-semibold flex flex-wrap justify-between items-center gap-2 flex-shrink-0">
+        <div className="px-4 py-2.5 bg-[#F8FAFC] border-t border-[#E2E8F0] text-xs text-[#64748B] font-medium flex flex-wrap justify-between items-center gap-2 flex-shrink-0">
           <span>{activeStudents.length} active students in selected class register</span>
-          <span className="text-[11px] text-slate-400">Internal scrolling active • Header stays fixed</span>
         </div>
       </div>
     </section>

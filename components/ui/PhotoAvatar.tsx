@@ -21,8 +21,8 @@ export const PhotoAvatar: React.FC<PhotoAvatarProps> = ({
   photoUrl,
   photo,
   name,
-  imgClassName = "w-10 h-10 rounded-full object-cover border border-royal-200 shadow-sm flex-shrink-0",
-  fallbackClassName = "w-10 h-10 rounded-full bg-royal-100 text-royal-800 border border-royal-200 font-extrabold flex items-center justify-center text-xs tracking-wider shadow-sm flex-shrink-0",
+  imgClassName = "w-10 h-10 rounded-full object-cover border border-[#E2E8F0] flex-shrink-0",
+  fallbackClassName = "w-10 h-10 rounded-full bg-[#EFF6FF] text-[#2563EB] border border-blue-200 font-semibold flex items-center justify-center text-xs tracking-wider flex-shrink-0",
   fallbackLabel,
 }) => {
   const src = resolveDisplayPhotoUrl({ photoUrl, photo });

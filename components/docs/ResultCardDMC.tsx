@@ -23,13 +23,13 @@ export const ResultCardDMC: React.FC<ResultCardDMCProps> = ({
   const clsLabel = formatClassLabel(student.class);
 
   return (
-    <div className="w-full max-w-[640px] bg-white p-6 rounded-2xl shadow-md border-2 border-royal-900 text-slate-800 text-xs space-y-3 doc-watermark relative">
+    <div className="w-full max-w-[640px] bg-white p-3.5 sm:p-6 rounded-2xl shadow-md border-2 border-royal-900 text-slate-800 text-xs space-y-3 doc-watermark relative">
       {/* Header */}
       <div className="text-center border-b-2 border-royal-900 pb-2">
-        <div className="w-14 h-14 rounded-full bg-white p-0.5 border-2 border-gold-400 mx-auto overflow-hidden shadow-sm flex items-center justify-center">
+        <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white p-0.5 border-2 border-gold-400 mx-auto overflow-hidden shadow-sm flex items-center justify-center">
           <img src={customLogo || "/logo.png"} alt="Logo" className="w-full h-full object-cover" />
         </div>
-        <h3 className="font-extrabold text-royal-950 text-sm uppercase mt-1">
+        <h3 className="font-extrabold text-royal-950 text-xs sm:text-sm uppercase mt-1">
           {SCHOOL_INFO.nameUpper}
         </h3>
         <p className="font-urdu text-xs text-gold-600 mt-0.5">{SCHOOL_INFO.urduName}</p>
@@ -42,7 +42,7 @@ export const ResultCardDMC: React.FC<ResultCardDMCProps> = ({
       </div>
 
       {/* Student Details Grid */}
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] border-b border-slate-200 pb-2 font-medium">
+      <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-4 gap-y-1 text-[11px] border-b border-slate-200 pb-2 font-medium">
         <p>
           <strong>Student Name:</strong> {student.name}
         </p>
@@ -65,7 +65,8 @@ export const ResultCardDMC: React.FC<ResultCardDMCProps> = ({
       </div>
 
       {/* Subject Marks Table */}
-      <table className="w-full border-collapse border border-slate-300 text-[11px] my-2">
+      <div className="overflow-x-auto my-2">
+        <table className="w-full border-collapse border border-slate-300 text-[11px] min-w-[420px]">
         <thead>
           <tr className="bg-royal-900 text-white font-extrabold">
             <th className="p-1.5 border border-slate-300 text-left">Subject</th>
@@ -123,6 +124,7 @@ export const ResultCardDMC: React.FC<ResultCardDMCProps> = ({
           </tr>
         </tfoot>
       </table>
+      </div>
 
       {/* Summary KPI Bar */}
       <div className="grid grid-cols-3 gap-2 text-center font-bold text-[11px] p-2 bg-royal-50 rounded-xl border border-royal-200">
@@ -151,13 +153,13 @@ export const ResultCardDMC: React.FC<ResultCardDMCProps> = ({
       )}
 
       {/* Signatures */}
-      <div className="pt-6 flex justify-between items-end text-[10px] text-slate-600">
+      <div className="pt-5 sm:pt-6 flex flex-wrap sm:flex-nowrap print:flex-nowrap justify-between items-end gap-4 text-[10px] text-slate-600">
         <div className="text-center">
-          <div className="w-24 border-b border-slate-400 mx-auto mb-1"></div>
+          <div className="w-20 sm:w-24 border-b border-slate-400 mx-auto mb-1"></div>
           <span className="font-bold">Class Teacher</span>
         </div>
         <div className="text-center">
-          <div className="w-24 border-b border-slate-400 mx-auto mb-1"></div>
+          <div className="w-20 sm:w-24 border-b border-slate-400 mx-auto mb-1"></div>
           <span className="font-bold">Controller of Exams</span>
         </div>
         <div className="text-center">

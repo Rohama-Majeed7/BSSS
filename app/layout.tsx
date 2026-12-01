@@ -29,7 +29,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f2347",
+  themeColor: "#172554",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -42,7 +42,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="scroll-smooth" suppressHydrationWarning>
-      <body className="bg-slate-100 text-slate-800 antialiased" suppressHydrationWarning>
+      <body className="bg-[#F8FAFC] text-[#0F172A] font-sans antialiased" suppressHydrationWarning>
         {/* Dedicated A4 Print Stage */}
         <div id="print-stage" className="hidden"></div>
         <AuthProvider>

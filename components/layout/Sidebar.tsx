@@ -51,78 +51,72 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const navItems = [
-    { id: "dashboard", label: "Dashboard", ico: "dashboard", color: "text-gold-400" },
-    { id: "students", label: "Students ", ico: "students", color: "text-sky-400" },
-    { id: "attendance", label: "Daily Attendance", ico: "attendance", color: "text-emerald-400" },
-    { id: "fees", label: "Fees & Receipts", ico: "fees", color: "text-amber-400" },
-    { id: "results", label: "Exams & Result Cards", ico: "results", color: "text-gold-400" },
-    { id: "idcards", label: "ID Card Studio", ico: "idcard", color: "text-rose-400" },
-    { id: "slc", label: "Leaving Cert (SLC)", ico: "cert", color: "text-amber-300" },
-    { id: "staff", label: "Faculty & Payroll", ico: "staff", color: "text-purple-400" },
-    { id: "excelhub", label: "Excel & Print Hub", ico: "excel", color: "text-emerald-400", special: true },
+    { id: "dashboard", label: "Dashboard", ico: "dashboard" },
+    { id: "students", label: "Students ", ico: "students" },
+    { id: "attendance", label: "Daily Attendance", ico: "attendance" },
+    { id: "fees", label: "Fees & Receipts", ico: "fees" },
+    { id: "results", label: "Exams & Result Cards", ico: "results" },
+    { id: "idcards", label: "ID Card Studio", ico: "idcard" },
+    { id: "slc", label: "Leaving Cert (SLC)", ico: "cert" },
+    { id: "staff", label: "Faculty & Payroll", ico: "staff" },
+    { id: "excelhub", label: "Excel & Print Hub", ico: "excel", special: true },
   ];
 
   return (
     <>
-      {/* Mobile Backdrop */}
-      {isOpenOnMobile && (
-        <div
-          onClick={onCloseMobile}
-          className="fixed inset-0 bg-slate-950/60 z-30 lg:hidden backdrop-blur-xs transition-opacity"
-        />
-      )}
+      {/* Mobile/Tablet Slide-Out Backdrop */}
+      <div
+        onClick={onCloseMobile}
+        aria-hidden={!isOpenOnMobile}
+        className={`fixed inset-0 bg-slate-900/50 z-30 lg:hidden backdrop-blur-[2px] transition-opacity duration-200 ${isOpenOnMobile
+          ? "opacity-100 visible pointer-events-auto"
+          : "opacity-0 invisible pointer-events-none"
+          }`}
+      />
 
       <aside
-        className={`w-full lg:w-72 bg-royal-900 text-white flex flex-col justify-between shadow-2xl flex-shrink-0 z-40 transition-all duration-200 ${isOpenOnMobile
-          ? "fixed inset-y-0 left-0 max-w-xs overflow-y-auto"
-          : "hidden lg:flex lg:h-screen lg:sticky lg:top-0 lg:overflow-y-auto"
+        className={`fixed inset-y-0 left-0 w-[280px] max-w-[85vw] sm:w-72 lg:static lg:w-64 lg:max-w-none bg-[#172554] text-white flex flex-col justify-between border-r border-slate-800/40 flex-shrink-0 z-40 overflow-y-auto lg:h-dvh lg:sticky lg:top-0 transform transition-transform duration-200 ease-out ${isOpenOnMobile
+          ? "translate-x-0 visible shadow-2xl pointer-events-auto"
+          : "-translate-x-full invisible pointer-events-none lg:visible lg:pointer-events-auto lg:translate-x-0"
           }`}
       >
         <div>
-          {/* School Crest & Bilingual Header */}
-          <div className="p-4 bg-royal-950/70 border-b border-royal-800 flex items-center justify-between gap-3">
+          {/* School Crest & Header */}
+          <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white p-0.5 border-2 border-gold-400 shadow-lg flex-shrink-0 overflow-hidden flex items-center justify-center">
+              <div className="w-10 h-10 rounded-full bg-white p-0.5 border border-white/25 shadow-xs flex-shrink-0 overflow-hidden flex items-center justify-center">
                 <img src={customLogo || "/logo.png"} alt="Logo" className="w-full h-full object-cover rounded-full" />
               </div>
               <div className="min-w-0 flex-1">
-                <h1 className="text-xs sm:text-sm font-extrabold tracking-tight text-white leading-snug truncate">
+                <h1 className="text-xs font-semibold tracking-tight text-white leading-snug truncate">
                   {SCHOOL_INFO.name}
                 </h1>
-                <p className="text-[10px] sm:text-[11px] text-sky-200 font-semibold truncate">
+                <p className="text-[11px] text-slate-300 font-normal truncate">
                   EMIS: {SCHOOL_INFO.emis}
                 </p>
-
               </div>
             </div>
 
-            {/* Mobile close button */}
+            {/* Mobile/Tablet close button */}
             {onCloseMobile && (
               <button
                 type="button"
                 onClick={onCloseMobile}
-                className="lg:hidden p-1.5 rounded-lg bg-royal-800 text-white hover:bg-royal-700"
+                aria-label="Close Navigation"
+                className="lg:hidden w-9 h-9 rounded-lg bg-white/10 text-white hover:bg-white/20 inline-flex items-center justify-center transition touch-manipulation flex-shrink-0"
               >
-                &times;
+                <Icon name="close" className="w-4 h-4" />
               </button>
             )}
           </div>
 
           {/* Navigation Menu */}
-          <nav className="p-3 grid grid-cols-1 gap-1 text-xs sm:text-sm font-medium">
+          <nav className="p-3 space-y-1 text-[13px] font-medium">
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
-              const isSpecial = item.special;
-              let btnClass = "";
-              if (isSpecial) {
-                btnClass = isActive
-                  ? "bg-emerald-800 text-white border border-emerald-400 shadow-sm"
-                  : "text-emerald-200 hover:bg-emerald-900/70 hover:text-white border border-emerald-500/30";
-              } else {
-                btnClass = isActive
-                  ? "bg-royal-800 text-white shadow-sm font-bold"
-                  : "text-royal-200 hover:bg-royal-800 hover:text-white";
-              }
+              const btnClass = isActive
+                ? "bg-[#2563EB] text-white font-semibold shadow-xs"
+                : "text-slate-300 hover:bg-white/10 hover:text-white";
 
               return (
                 <button
@@ -132,19 +126,37 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     onTabChange(item.id);
                     if (onCloseMobile) onCloseMobile();
                   }}
-                  className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl transition touch-manipulation ${btnClass}`}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 lg:py-2 min-h-[42px] lg:min-h-[38px] rounded-lg transition touch-manipulation text-left ${item.special ? "mt-2" : ""
+                    } ${btnClass}`}
                 >
-                  <Icon name={item.ico} className={`w-4 h-4 flex-shrink-0 ${item.color}`} />
+                  <Icon
+                    name={item.ico}
+                    className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-white" : "text-slate-400"
+                      }`}
+                  />
                   <span className="truncate">{item.label}</span>
                 </button>
               );
             })}
           </nav>
-
-
         </div>
 
-
+        {/* Smaller-screen PWA Install CTA */}
+        {mounted && isInstallable && !isInstalled && (
+          <div className="p-3 border-t border-white/10 lg:hidden">
+            <button
+              type="button"
+              onClick={() => {
+                promptInstall();
+                if (onCloseMobile) onCloseMobile();
+              }}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2.5 min-h-[42px] rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition touch-manipulation"
+            >
+              <Icon name="download" className="w-4 h-4 flex-shrink-0" />
+              <span>Install App</span>
+            </button>
+          </div>
+        )}
       </aside>
     </>
   );
