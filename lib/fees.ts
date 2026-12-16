@@ -383,30 +383,38 @@ export async function ensureMonthlyFeesForMonth(
     skipDuplicates: true,
   });
 
-  // Check if any eligible student has unallocated advance credit that should settle the newly created fee
-  const studentsWithAdvance = await prisma.feePayment.findMany({
-    where: {
-      studentId: { in: eligible.map((s) => s.id) },
-      isLegacySuperseded: false,
-      creditAmount: { gt: 0 },
-    },
-    select: { studentId: true },
-    distinct: ["studentId"],
-  });
-
+  // Check advance credits only when new monthly fees were actually generated
   let settledFromAdvanceCount = 0;
-  for (const row of studentsWithAdvance) {
-    await prisma.$transaction(
-      async (tx) => {
-        await tx.$executeRaw`SELECT id FROM "Student" WHERE id = ${row.studentId} FOR UPDATE`;
-        const { allocations } = await applyAvailableAdvanceCreditsTx(tx, row.studentId);
-        if (allocations.length > 0) {
-          settledFromAdvanceCount += allocations.length;
-          await syncStudentFeeFieldsTx(tx, row.studentId);
-        }
-      },
-      { maxWait: 10000, timeout: 30000 }
-    );
+  if (result.count > 0) {
+    const candidateIds = eligible
+      .filter((s) => Number(s.advanceBalance || 0) > 0)
+      .map((s) => s.id);
+    const studentsWithAdvance =
+      candidateIds.length > 0
+        ? await prisma.feePayment.findMany({
+            where: {
+              studentId: { in: candidateIds },
+              isLegacySuperseded: false,
+              creditAmount: { gt: 0 },
+            },
+            select: { studentId: true },
+            distinct: ["studentId"],
+          })
+        : [];
+
+    for (const row of studentsWithAdvance) {
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.$executeRaw`SELECT id FROM "Student" WHERE id = ${row.studentId} FOR UPDATE`;
+          const { allocations } = await applyAvailableAdvanceCreditsTx(tx, row.studentId);
+          if (allocations.length > 0) {
+            settledFromAdvanceCount += allocations.length;
+            await syncStudentFeeFieldsTx(tx, row.studentId);
+          }
+        },
+        { maxWait: 10000, timeout: 30000 }
+      );
+    }
   }
 
   return {
@@ -456,6 +464,51 @@ export async function ensureCurrentMonthFees(now: Date = new Date()): Promise<{
     generatedCount: totalGenerated,
     currentBillingMonth,
   };
+}
+
+// ── In-process cache: skip DB checks once current month is confirmed generated ──
+let _ensuredMonth: string | null = null; // "YYYY-MM"
+
+/**
+ * Lightweight wrapper around ensureCurrentMonthFees:
+ * 1. Returns immediately (0 DB queries) if current month was already verified in this process.
+ * 2. On cold start or new month, runs ONE lightweight indexed existence check for missing active students.
+ * 3. Only runs multi-month generation + inserts if at least one eligible active student is actually missing curMonth.
+ */
+export async function maybeEnsureCurrentMonthFees(now: Date = new Date()): Promise<{
+  generatedCount: number;
+  currentBillingMonth: string;
+}> {
+  const { year, month, billingMonth: currentBillingMonth } = getCurrentYearMonth(now);
+  const key = `${year}-${String(month).padStart(2, "0")}`;
+
+  if (_ensuredMonth === key) {
+    return { generatedCount: 0, currentBillingMonth };
+  }
+
+  // Single lightweight query: find active students missing current (year, month) fee row
+  const missing = await prisma.$queryRaw<Array<{ id: number; admDate: string }>>`
+    SELECT s.id, s."admDate"
+    FROM "Student" s
+    WHERE s.status = 'Active'
+      AND NOT EXISTS (
+        SELECT 1 FROM "MonthlyFee" mf
+        WHERE mf."studentId" = s.id AND mf.year = ${year} AND mf.month = ${month}
+      )
+  `;
+
+  const eligibleMissing = missing.filter((s) =>
+    isEligibleForMonthByAdmDate(s.admDate, year, month)
+  );
+
+  if (eligibleMissing.length === 0) {
+    _ensuredMonth = key;
+    return { generatedCount: 0, currentBillingMonth };
+  }
+
+  const result = await ensureCurrentMonthFees(now);
+  _ensuredMonth = key;
+  return result;
 }
 
 /**
@@ -607,7 +660,7 @@ export async function recordFeePaymentWithAllocation(input: RecordPaymentInput) 
     if (amount === 0) {
       await applyAvailableAdvanceCreditsTx(tx, studentId);
       const updatedStudent = await syncStudentFeeFieldsTx(tx, studentId);
-      const ledger = await fetchStudentLedgerRawTx(tx, studentId);
+      const ledger = await fetchStudentLedgerRawTx(tx, studentId, updatedStudent);
       return {
         payment: null,
         allocations: [],
@@ -675,7 +728,7 @@ export async function recordFeePaymentWithAllocation(input: RecordPaymentInput) 
       payRemarks,
     });
 
-    const ledger = await fetchStudentLedgerRawTx(tx, studentId);
+    const ledger = await fetchStudentLedgerRawTx(tx, studentId, updatedStudent);
 
     return {
       payment: updatedPayment,
@@ -688,50 +741,178 @@ export async function recordFeePaymentWithAllocation(input: RecordPaymentInput) 
   }, { maxWait: 10000, timeout: 30000 });
 }
 
-async function fetchStudentLedgerRawTx(tx: DbClient, studentId: number) {
-  const [student, monthlyFeesRaw, paymentsRaw] = await Promise.all([
-    tx.student.findUnique({ where: { id: studentId } }),
+const MONTHLY_FEE_FLAT_SELECT = {
+  id: true,
+  studentId: true,
+  year: true,
+  month: true,
+  billingMonth: true,
+  baseFee: true,
+  adj: true,
+  netAmount: true,
+  paidAmount: true,
+  remainingAmount: true,
+  status: true,
+  lastPayDate: true,
+  generatedAt: true,
+  updatedAt: true,
+} as const;
+
+const FEE_PAYMENT_FLAT_SELECT = {
+  id: true,
+  studentId: true,
+  receiptNo: true,
+  billingMonth: true,
+  amount: true,
+  adj: true,
+  allocatedAmount: true,
+  creditAmount: true,
+  isLegacySuperseded: true,
+  payDate: true,
+  payMethod: true,
+  payRemarks: true,
+  createdAt: true,
+} as const;
+
+const ALLOCATION_FLAT_SELECT = {
+  id: true,
+  paymentId: true,
+  monthlyFeeId: true,
+  studentId: true,
+  amount: true,
+} as const;
+
+/**
+ * Joins flat MonthlyFee, FeePayment, and FeePaymentAllocation arrays in O(N) memory,
+ * avoiding duplicate Prisma relation queries.
+ */
+export function assembleLedgersFromFlat(
+  allMonthlyFees: any[],
+  allPayments: any[],
+  allAllocations: any[]
+): {
+  mfByStudent: Map<number, any[]>;
+  payByStudent: Map<number, any[]>;
+  enrichedPayments: any[];
+} {
+  const mfById = new Map<number, any>();
+  const payById = new Map<number, any>();
+  const allocsByMfId = new Map<number, any[]>();
+  const allocsByPayId = new Map<number, any[]>();
+
+  for (const mf of allMonthlyFees) {
+    mfById.set(mf.id, mf);
+  }
+  for (const p of allPayments) {
+    payById.set(p.id, p);
+  }
+
+  for (const alloc of allAllocations) {
+    const payment = payById.get(alloc.paymentId);
+    const mf = mfById.get(alloc.monthlyFeeId);
+
+    if (payment) {
+      const mfAllocList = allocsByMfId.get(alloc.monthlyFeeId) || [];
+      mfAllocList.push({
+        id: alloc.id,
+        paymentId: alloc.paymentId,
+        monthlyFeeId: alloc.monthlyFeeId,
+        studentId: alloc.studentId,
+        amount: alloc.amount,
+        payment: {
+          id: payment.id,
+          receiptNo: payment.receiptNo,
+          payDate: payment.payDate,
+          payMethod: payment.payMethod,
+          payRemarks: payment.payRemarks,
+          isLegacySuperseded: payment.isLegacySuperseded,
+        },
+      });
+      allocsByMfId.set(alloc.monthlyFeeId, mfAllocList);
+    }
+
+    if (mf) {
+      const payAllocList = allocsByPayId.get(alloc.paymentId) || [];
+      payAllocList.push({
+        id: alloc.id,
+        paymentId: alloc.paymentId,
+        monthlyFeeId: alloc.monthlyFeeId,
+        studentId: alloc.studentId,
+        amount: alloc.amount,
+        monthlyFee: {
+          id: mf.id,
+          year: mf.year,
+          month: mf.month,
+          billingMonth: mf.billingMonth,
+          status: mf.status,
+        },
+      });
+      allocsByPayId.set(alloc.paymentId, payAllocList);
+    }
+  }
+
+  const mfByStudent = new Map<number, any[]>();
+  for (const mf of allMonthlyFees) {
+    const list = mfByStudent.get(mf.studentId) || [];
+    list.push({
+      ...mf,
+      allocations: allocsByMfId.get(mf.id) || [],
+    });
+    mfByStudent.set(mf.studentId, list);
+  }
+
+  const payByStudent = new Map<number, any[]>();
+  const enrichedPayments: any[] = [];
+  for (const p of allPayments) {
+    const withAllocs = {
+      ...p,
+      allocations: allocsByPayId.get(p.id) || [],
+    };
+    enrichedPayments.push(withAllocs);
+    const list = payByStudent.get(p.studentId) || [];
+    list.push(withAllocs);
+    payByStudent.set(p.studentId, list);
+  }
+
+  return { mfByStudent, payByStudent, enrichedPayments };
+}
+
+async function fetchStudentLedgerRawTx(
+  tx: DbClient,
+  studentId: number,
+  preloadedStudent?: any
+) {
+  const [student, monthlyFeesRaw, paymentsRaw, allocationsRaw] = await Promise.all([
+    preloadedStudent !== undefined
+      ? Promise.resolve(preloadedStudent)
+      : tx.student.findUnique({ where: { id: studentId } }),
     tx.monthlyFee.findMany({
       where: { studentId },
       orderBy: [{ year: "asc" }, { month: "asc" }],
-      include: {
-        allocations: {
-          include: {
-            payment: {
-              select: {
-                id: true,
-                receiptNo: true,
-                payDate: true,
-                payMethod: true,
-                payRemarks: true,
-                isLegacySuperseded: true,
-              },
-            },
-          },
-          orderBy: { id: "asc" },
-        },
-      },
+      select: MONTHLY_FEE_FLAT_SELECT,
     }),
     tx.feePayment.findMany({
       where: { studentId },
       orderBy: [{ payDate: "desc" }, { id: "desc" }],
-      include: {
-        allocations: {
-          include: {
-            monthlyFee: {
-              select: { id: true, year: true, month: true, billingMonth: true, status: true },
-            },
-          },
-          orderBy: { id: "asc" },
-        },
-      },
+      select: FEE_PAYMENT_FLAT_SELECT,
+    }),
+    tx.feePaymentAllocation.findMany({
+      where: { studentId },
+      orderBy: { id: "asc" },
+      select: ALLOCATION_FLAT_SELECT,
     }),
   ]);
 
-  const monthlyFees = formatMonthlyFeeRows(monthlyFeesRaw);
-  const feeSummary = computeStudentFeeSummary(monthlyFees, paymentsRaw, student || undefined);
+  const { mfByStudent, payByStudent } = assembleLedgersFromFlat(
+    monthlyFeesRaw,
+    paymentsRaw,
+    allocationsRaw
+  );
+  const monthlyFees = formatMonthlyFeeRows(mfByStudent.get(studentId) || []);
+  const payments = payByStudent.get(studentId) || [];
+  const feeSummary = computeStudentFeeSummary(monthlyFees, payments, student || undefined);
 
-  return { student, monthlyFees, payments: paymentsRaw, feeSummary };
+  return { student, monthlyFees, payments, feeSummary };
 }
 
 export function formatMonthlyFeeRows(monthlyFeesRaw: any[]): MonthlyFeeRecord[] {
@@ -784,7 +965,8 @@ export function formatMonthlyFeeRows(monthlyFeesRaw: any[]): MonthlyFeeRecord[] 
 }
 
 /**
- * Fetches full fee history & summary for a single student (ensuring current month fee exists if active).
+ * Fetches full fee history & summary for a single student (4 flat parallel queries).
+ * Checks in-memory whether the current month fee already exists before triggering any write.
  */
 export async function getStudentFeeLedger(studentId: number): Promise<{
   student: any;
@@ -792,20 +974,88 @@ export async function getStudentFeeLedger(studentId: number): Promise<{
   payments: any[];
   feeSummary: StudentFeeSummary;
 } | null> {
-  const student = await prisma.student.findUnique({ where: { id: studentId } });
-  if (!student) return null;
+  const initial = await fetchStudentLedgerRawTx(prisma, studentId);
+  if (!initial.student) return null;
 
-  if (student.status === "Active") {
+  const { year: curYear, month: curMonth } = getCurrentYearMonth();
+  const hasCurMonth = initial.monthlyFees.some(
+    (mf) => mf.year === curYear && mf.month === curMonth
+  );
+
+  if (
+    !hasCurMonth &&
+    initial.student.status === "Active" &&
+    isEligibleForMonthByAdmDate(initial.student.admDate, curYear, curMonth)
+  ) {
     await ensureCurrentMonthFeeForStudent(studentId);
+    return await fetchStudentLedgerRawTx(prisma, studentId, initial.student);
   }
 
-  return await fetchStudentLedgerRawTx(prisma, studentId);
+  return initial;
+}
+
+export async function fetchFlatFeeSummaries(studentIds?: number[]) {
+  const whereStudent =
+    studentIds && studentIds.length > 0 ? { studentId: { in: studentIds } } : {};
+  const [allMonthlyFees, paymentAggs] = await Promise.all([
+    prisma.monthlyFee.findMany({
+      where: whereStudent,
+      orderBy: [{ year: "asc" }, { month: "asc" }],
+      select: MONTHLY_FEE_FLAT_SELECT,
+    }),
+    prisma.feePayment.groupBy({
+      by: ["studentId"],
+      where: { ...whereStudent, isLegacySuperseded: false },
+      _sum: { amount: true, creditAmount: true },
+      _count: { _all: true },
+    }),
+  ]);
+  return { allMonthlyFees, paymentAggs };
+}
+
+export function mergeFeeSummariesOntoStudents<
+  T extends { id: number; fee: number; adj?: number; paid?: number; advanceBalance?: number }
+>(students: T[], allMonthlyFees: any[], paymentAggs: any[]) {
+  const mfByStudent = new Map<number, any[]>();
+  for (const mf of allMonthlyFees) {
+    const arr = mfByStudent.get(mf.studentId) || [];
+    arr.push(mf);
+    mfByStudent.set(mf.studentId, arr);
+  }
+
+  const aggByStudent = new Map<number, { amount: number; creditAmount: number; count: number }>();
+  for (const row of paymentAggs) {
+    aggByStudent.set(row.studentId, {
+      amount: Number(row._sum.amount || 0),
+      creditAmount: Number(row._sum.creditAmount || 0),
+      count: Number(row._count._all || 0),
+    });
+  }
+
+  return students.map((s) => {
+    const monthlyFees = formatMonthlyFeeRows(mfByStudent.get(s.id) || []);
+    const agg = aggByStudent.get(s.id);
+    const syntheticPayments =
+      agg && agg.count > 0
+        ? [{ amount: agg.amount, creditAmount: agg.creditAmount, isLegacySuperseded: false }]
+        : [];
+    const feeSummary = computeStudentFeeSummary(monthlyFees, syntheticPayments, s);
+    return {
+      ...s,
+      monthlyFees,
+      feePayments: [],
+      feeSummary,
+    };
+  });
 }
 
 /**
- * Attach monthlyFees, feePayments, and feeSummary onto an array of student rows in bulk.
+ * Attach lightweight monthlyFees + DB-aggregated feeSummary onto students (2 flat queries).
+ * Used for Dashboard & Students directory where full payment/allocation history is not needed.
  */
-export async function attachFeeLedgersToStudents<T extends { id: number; fee: number; adj?: number; paid?: number; advanceBalance?: number }>(
+export async function attachFeeSummariesToStudents<
+  T extends { id: number; fee: number; adj?: number; paid?: number; advanceBalance?: number }
+>(
   students: T[]
 ): Promise<
   Array<
@@ -818,60 +1068,48 @@ export async function attachFeeLedgersToStudents<T extends { id: number; fee: nu
 > {
   if (students.length === 0) return [];
   const ids = students.map((s) => s.id);
+  const { allMonthlyFees, paymentAggs } = await fetchFlatFeeSummaries(ids);
+  return mergeFeeSummariesOntoStudents(students, allMonthlyFees, paymentAggs);
+}
 
-  const [allMonthlyFees, allPayments] = await Promise.all([
+export async function fetchFlatFeeLedgers(studentIds?: number[]) {
+  const whereStudent =
+    studentIds && studentIds.length > 0 ? { studentId: { in: studentIds } } : {};
+  const [allMonthlyFees, allPayments, allAllocations] = await Promise.all([
     prisma.monthlyFee.findMany({
-      where: { studentId: { in: ids } },
+      where: whereStudent,
       orderBy: [{ year: "asc" }, { month: "asc" }],
-      include: {
-        allocations: {
-          include: {
-            payment: {
-              select: {
-                id: true,
-                receiptNo: true,
-                payDate: true,
-                payMethod: true,
-                payRemarks: true,
-                isLegacySuperseded: true,
-              },
-            },
-          },
-          orderBy: { id: "asc" },
-        },
-      },
+      select: MONTHLY_FEE_FLAT_SELECT,
     }),
     prisma.feePayment.findMany({
-      where: { studentId: { in: ids } },
+      where: whereStudent,
       orderBy: [{ payDate: "desc" }, { id: "desc" }],
-      include: {
-        allocations: {
-          include: {
-            monthlyFee: {
-              select: { id: true, year: true, month: true, billingMonth: true, status: true },
-            },
-          },
-          orderBy: { id: "asc" },
-        },
-      },
+      select: FEE_PAYMENT_FLAT_SELECT,
+    }),
+    prisma.feePaymentAllocation.findMany({
+      where: whereStudent,
+      orderBy: { id: "asc" },
+      select: ALLOCATION_FLAT_SELECT,
     }),
   ]);
+  return { allMonthlyFees, allPayments, allAllocations };
+}
 
-  const mfByStudent = new Map<number, any[]>();
-  for (const mf of allMonthlyFees) {
-    const arr = mfByStudent.get(mf.studentId) || [];
-    arr.push(mf);
-    mfByStudent.set(mf.studentId, arr);
-  }
+export function mergeFeeLedgersOntoStudents<
+  T extends { id: number; fee: number; adj?: number; paid?: number; advanceBalance?: number }
+>(
+  students: T[],
+  allMonthlyFees: any[],
+  allPayments: any[],
+  allAllocations: any[]
+) {
+  const { mfByStudent, payByStudent, enrichedPayments } = assembleLedgersFromFlat(
+    allMonthlyFees,
+    allPayments,
+    allAllocations
+  );
 
-  const payByStudent = new Map<number, any[]>();
-  for (const p of allPayments) {
-    const arr = payByStudent.get(p.studentId) || [];
-    arr.push(p);
-    payByStudent.set(p.studentId, arr);
-  }
-
-  return students.map((s) => {
+  const enrichedStudents = students.map((s) => {
     const monthlyFees = formatMonthlyFeeRows(mfByStudent.get(s.id) || []);
     const payments = payByStudent.get(s.id) || [];
     const feeSummary = computeStudentFeeSummary(monthlyFees, payments, s);
@@ -882,4 +1120,30 @@ export async function attachFeeLedgersToStudents<T extends { id: number; fee: nu
       feeSummary,
     };
   });
+
+  return { enrichedStudents, enrichedPayments };
+}
+
+/**
+ * Attach full monthlyFees, feePayments, and feeSummary onto an array of student rows
+ * using 3 flat parallel queries (zero duplicate MonthlyFee/FeePayment/Allocation queries).
+ */
+export async function attachFeeLedgersToStudents<
+  T extends { id: number; fee: number; adj?: number; paid?: number; advanceBalance?: number }
+>(
+  students: T[]
+): Promise<
+  Array<
+    T & {
+      monthlyFees: MonthlyFeeRecord[];
+      feePayments: any[];
+      feeSummary: StudentFeeSummary;
+    }
+  >
+> {
+  if (students.length === 0) return [];
+  const ids = students.map((s) => s.id);
+  const { allMonthlyFees, allPayments, allAllocations } = await fetchFlatFeeLedgers(ids);
+  return mergeFeeLedgersOntoStudents(students, allMonthlyFees, allPayments, allAllocations)
+    .enrichedStudents;
 }

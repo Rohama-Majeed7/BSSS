@@ -3,14 +3,49 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { handlePrismaError, logApiError } from "@/lib/prismaError";
+import { getStudentPhotoUrl } from "@/lib/storage";
 import {
   attachFeeLedgersToStudents,
-  ensureCurrentMonthFees,
+  fetchFlatFeeLedgers,
+  maybeEnsureCurrentMonthFees,
+  mergeFeeLedgersOntoStudents,
   getStudentFeeLedger,
   recordFeePaymentWithAllocation,
 } from "@/lib/fees";
 
 export const dynamic = "force-dynamic";
+
+const STUDENT_FEE_LIST_SELECT = {
+  id: true,
+  admNo: true,
+  receiptNo: true,
+  name: true,
+  father: true,
+  fatherCnic: true,
+  class: true,
+  gender: true,
+  dob: true,
+  bform: true,
+  phone: true,
+  fee: true,
+  adj: true,
+  paid: true,
+  advanceBalance: true,
+  payDate: true,
+  payMethod: true,
+  payRemarks: true,
+  address: true,
+  status: true,
+  admClass: true,
+  admDate: true,
+  leaveClass: true,
+  leaveDate: true,
+  conduct: true,
+  leaveReason: true,
+  photo: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
 
 export async function GET(req: Request) {
   try {
@@ -33,44 +68,105 @@ export async function GET(req: Request) {
       }
       return NextResponse.json({
         ok: true,
-        student: ledger.student,
+        student: {
+          ...ledger.student,
+          photoUrl: await getStudentPhotoUrl(ledger.student.photo),
+        },
         monthlyFees: ledger.monthlyFees,
         payments: ledger.payments,
         feeSummary: ledger.feeSummary,
       });
     }
 
-    const feeGeneration = await ensureCurrentMonthFees();
+    const pageParam = searchParams.get("page");
+    const limitParam = searchParams.get("limit");
+    const classFilter = searchParams.get("class")?.trim() || "";
+    const statusFilter = searchParams.get("status")?.trim() || "";
+    const hasPagination = pageParam !== null || limitParam !== null;
+    const page = Math.max(1, Number(pageParam || 1) || 1);
+    const limit = Math.min(250, Math.max(1, Number(limitParam || 250) || 250));
 
-    const [feePayments, students] = await Promise.all([
-      prisma.feePayment.findMany({
-        where: { isLegacySuperseded: false },
-        orderBy: [{ payDate: "desc" }, { id: "desc" }],
-        take: 250,
-        include: {
-          student: {
-            select: { name: true, admNo: true, class: true, father: true },
-          },
-          allocations: {
-            include: {
-              monthlyFee: {
-                select: { id: true, year: true, month: true, billingMonth: true, status: true },
-              },
-            },
-            orderBy: { id: "asc" },
-          },
-        },
-      }),
-      prisma.student.findMany({ orderBy: { id: "desc" } }),
-    ]);
+    const feeGeneration = await maybeEnsureCurrentMonthFees();
 
-    const enrichedStudents = await attachFeeLedgersToStudents(students);
+    // Filtered student subset vs full batch (single parallel roundtrip, zero duplicate queries)
+    const studentWhere: any = {};
+    if (classFilter) studentWhere.class = classFilter;
+    if (statusFilter) studentWhere.status = statusFilter;
+    const hasStudentFilter = Boolean(classFilter || statusFilter);
+
+    let enrichedStudents: any[];
+    let enrichedPayments: any[];
+
+    if (!hasStudentFilter) {
+      const [students, flatLedgers] = await Promise.all([
+        prisma.student.findMany({
+          orderBy: { id: "desc" },
+          select: STUDENT_FEE_LIST_SELECT,
+        }),
+        fetchFlatFeeLedgers(),
+      ]);
+
+      const studentsWithPhotos = await Promise.all(
+        students.map(async (s) => ({ ...s, photoUrl: await getStudentPhotoUrl(s.photo) }))
+      );
+
+      const merged = mergeFeeLedgersOntoStudents(
+        studentsWithPhotos,
+        flatLedgers.allMonthlyFees,
+        flatLedgers.allPayments,
+        flatLedgers.allAllocations
+      );
+      enrichedStudents = merged.enrichedStudents;
+      enrichedPayments = merged.enrichedPayments;
+    } else {
+      const students = await prisma.student.findMany({
+        where: studentWhere,
+        orderBy: { id: "desc" },
+        select: STUDENT_FEE_LIST_SELECT,
+      });
+      const studentsWithPhotos = await Promise.all(
+        students.map(async (s) => ({ ...s, photoUrl: await getStudentPhotoUrl(s.photo) }))
+      );
+      enrichedStudents = await attachFeeLedgersToStudents(studentsWithPhotos);
+      enrichedPayments = enrichedStudents
+        .flatMap((s) => s.feePayments || [])
+        .sort((a, b) => {
+          const d = String(b.payDate || "").localeCompare(String(a.payDate || ""));
+          return d !== 0 ? d : b.id - a.id;
+        });
+    }
+
+    const studentById = new Map(
+      enrichedStudents.map((s) => [
+        s.id,
+        { name: s.name, admNo: s.admNo, class: s.class, father: s.father },
+      ])
+    );
+
+    const activePayments = enrichedPayments.filter((p) => !p.isLegacySuperseded);
+    const totalPayments = activePayments.length;
+    const offset = hasPagination ? (page - 1) * limit : 0;
+    const pagedPayments = activePayments.slice(offset, offset + limit).map((p) => ({
+      ...p,
+      student: studentById.get(p.studentId) || null,
+    }));
 
     return NextResponse.json({
       ok: true,
       feeGeneration,
-      payments: feePayments,
+      payments: pagedPayments,
       students: enrichedStudents,
+      ...(hasPagination
+        ? {
+            pagination: {
+              page,
+              limit,
+              total: totalPayments,
+              totalPages: Math.max(1, Math.ceil(totalPayments / limit)),
+              hasMore: page * limit < totalPayments,
+            },
+          }
+        : {}),
     });
   } catch (err: any) {
     logApiError("GET /api/fees", err);

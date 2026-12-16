@@ -94,6 +94,7 @@ model FeePayment {
   allocations FeePaymentAllocation[]
 
   @@index([studentId])
+  @@index([studentId, isLegacySuperseded])
   @@index([billingMonth])
 }
 
@@ -118,6 +119,7 @@ model MonthlyFee {
   allocations FeePaymentAllocation[]
 
   @@unique([studentId, year, month])
+  @@index([studentId])
   @@index([year, month])
   @@index([billingMonth])
   @@index([status])

@@ -4,11 +4,69 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { handlePrismaError, logApiError } from "@/lib/prismaError";
 import { getStudentPhotoUrl, getTeacherPhotoUrl } from "@/lib/storage";
-import { attachFeeLedgersToStudents, ensureCurrentMonthFees } from "@/lib/fees";
+import { getCachedSchoolSetting } from "@/lib/settings-cache";
+import {
+  fetchFlatFeeLedgers,
+  fetchFlatFeeSummaries,
+  maybeEnsureCurrentMonthFees,
+  mergeFeeLedgersOntoStudents,
+  mergeFeeSummariesOntoStudents,
+} from "@/lib/fees";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+// Fields shared across all modules — selective projection
+const STUDENT_LIST_SELECT = {
+  id: true,
+  admNo: true,
+  receiptNo: true,
+  name: true,
+  father: true,
+  fatherCnic: true,
+  class: true,
+  gender: true,
+  dob: true,
+  bform: true,
+  phone: true,
+  fee: true,
+  adj: true,
+  paid: true,
+  advanceBalance: true,
+  payDate: true,
+  payMethod: true,
+  payRemarks: true,
+  address: true,
+  status: true,
+  admClass: true,
+  admDate: true,
+  leaveClass: true,
+  leaveDate: true,
+  conduct: true,
+  leaveReason: true,
+  photo: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+const TEACHER_LIST_SELECT = {
+  id: true,
+  empId: true,
+  name: true,
+  role: true,
+  cnic: true,
+  phone: true,
+  address: true,
+  basic: true,
+  allowance: true,
+  deduction: true,
+  att: true,
+  payStatus: true,
+  photo: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+export async function GET(req: Request) {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user) {
@@ -18,60 +76,168 @@ export async function GET() {
       );
     }
 
-    // Automatically and idempotently ensure monthly fee records exist up to the current month
-    const feeGeneration = await ensureCurrentMonthFees();
+    const { searchParams } = new URL(req.url);
+    const module = (searchParams.get("module") || "all").toLowerCase().trim();
+    const skipStudents = searchParams.get("skipStudents") === "1";
+    const skipTeachers = searchParams.get("skipTeachers") === "1";
+    const withSettingParam = searchParams.get("withSetting");
+    const attendanceScopeParam = searchParams.get("attendanceScope");
 
-    const [students, teachers, examResults, attendanceRecords, feePayments, setting] =
-      await Promise.all([
-        prisma.student.findMany({ orderBy: { id: "desc" } }),
-        prisma.teacher.findMany({ orderBy: { id: "asc" } }),
-        prisma.examResult.findMany({
-          orderBy: { id: "desc" },
-          include: { student: { select: { name: true, admNo: true, class: true, father: true } } },
-        }),
-        prisma.studentAttendance.findMany(),
-        prisma.feePayment.findMany({
-          where: { isLegacySuperseded: false },
-          orderBy: [{ payDate: "desc" }, { id: "desc" }],
-          take: 200,
-          include: {
-            allocations: {
-              include: {
-                monthlyFee: {
-                  select: { id: true, year: true, month: true, billingMonth: true, status: true },
-                },
-              },
-              orderBy: { id: "asc" },
+    // Run lightweight idempotent month check only for modules that display fees
+    // (returns in 0 queries once verified for the current month; 1 indexed SQL check on cold start).
+    const feeGeneration =
+      module === "all" || module === "dashboard" || module === "fees"
+        ? await maybeEnsureCurrentMonthFees()
+        : { generatedCount: 0, currentBillingMonth: "" };
+
+    // ── Determine which collections this module actually needs ──────────────
+    const needsStudents =
+      !skipStudents &&
+      (module === "all" ||
+        ["dashboard", "students", "fees", "attendance", "results", "idcards", "slc", "excelhub"].includes(module));
+    const needsTeachers =
+      !skipTeachers &&
+      (module === "all" || ["dashboard", "staff", "idcards", "excelhub"].includes(module));
+    const needsExams =
+      module === "all" || ["results", "excelhub"].includes(module);
+    const needsAttendance =
+      module === "all" || ["attendance", "dashboard", "excelhub"].includes(module);
+    const attendanceScope =
+      attendanceScopeParam || (module === "dashboard" ? "today" : "all");
+    const todayISO = new Date().toISOString().split("T")[0];
+
+    const needsSetting =
+      withSettingParam === "1"
+        ? true
+        : withSettingParam === "0"
+          ? false
+          : module === "all" || module === "dashboard";
+
+    const feeDepth: "full" | "summary" | "none" = !needsStudents
+      ? "none"
+      : module === "fees" || module === "excelhub" || module === "all"
+        ? "full"
+        : module === "dashboard" || module === "students"
+          ? "summary"
+          : "none";
+
+    // ── Single-roundtrip parallel DB fetch — zero nested N+1s ──────────────
+    const [
+      rawStudents,
+      rawTeachers,
+      examResults,
+      attendanceRecords,
+      setting,
+      flatFullLedgers,
+      flatFeeSummaries,
+    ] = await Promise.all([
+      needsStudents
+        ? prisma.student.findMany({ select: STUDENT_LIST_SELECT, orderBy: { id: "desc" } })
+        : Promise.resolve([] as any[]),
+      needsTeachers
+        ? prisma.teacher.findMany({ select: TEACHER_LIST_SELECT, orderBy: { id: "asc" } })
+        : Promise.resolve([] as any[]),
+      needsExams
+        ? prisma.examResult.findMany({
+            orderBy: { id: "desc" },
+            select: {
+              id: true,
+              studentId: true,
+              term: true,
+              date: true,
+              rank: true,
+              remarks: true,
+              subjects: true,
+              createdAt: true,
+              student: { select: { name: true, admNo: true, class: true, father: true } },
             },
-          },
-        }),
-        prisma.schoolSetting.findFirst(),
-      ]);
-
-    const [studentsWithPhotos, teachersWithPhotos] = await Promise.all([
-      Promise.all(students.map(async (s) => ({ ...s, photoUrl: await getStudentPhotoUrl(s.photo) }))),
-      Promise.all(teachers.map(async (t) => ({ ...t, photoUrl: await getTeacherPhotoUrl(t.photo) }))),
+          })
+        : Promise.resolve([] as any[]),
+      needsAttendance
+        ? prisma.studentAttendance.findMany({
+            where: attendanceScope === "today" ? { date: todayISO } : undefined,
+            select: { date: true, studentId: true, status: true },
+          })
+        : Promise.resolve([] as any[]),
+      needsSetting
+        ? getCachedSchoolSetting()
+        : Promise.resolve(null),
+      feeDepth === "full" ? fetchFlatFeeLedgers() : Promise.resolve(null),
+      feeDepth === "summary" ? fetchFlatFeeSummaries() : Promise.resolve(null),
     ]);
 
-    const enrichedStudents = await attachFeeLedgersToStudents(studentsWithPhotos);
+    // ── Resolve photo URLs using in-memory signed URL cache ────────────────
+    const [studentsWithPhotos, teachersWithPhotos] = await Promise.all([
+      rawStudents.length > 0
+        ? Promise.all(
+            rawStudents.map(async (s: any) => ({ ...s, photoUrl: await getStudentPhotoUrl(s.photo) }))
+          )
+        : Promise.resolve([] as any[]),
+      rawTeachers.length > 0
+        ? Promise.all(
+            rawTeachers.map(async (t: any) => ({ ...t, photoUrl: await getTeacherPhotoUrl(t.photo) }))
+          )
+        : Promise.resolve([] as any[]),
+    ]);
 
-    const attendanceMap: Record<string, Record<string, string>> = {};
-    for (const att of attendanceRecords) {
-      if (!attendanceMap[att.date]) attendanceMap[att.date] = {};
-      attendanceMap[att.date][String(att.studentId)] = att.status;
+    // ── Attach fee data in memory (zero duplicate DB queries) ──────────────
+    let enrichedStudents = studentsWithPhotos;
+    let derivedFeePayments: any[] | undefined = undefined;
+
+    if (feeDepth === "full" && flatFullLedgers) {
+      const merged = mergeFeeLedgersOntoStudents(
+        studentsWithPhotos,
+        flatFullLedgers.allMonthlyFees,
+        flatFullLedgers.allPayments,
+        flatFullLedgers.allAllocations
+      );
+      enrichedStudents = merged.enrichedStudents;
+
+      if (module === "all") {
+        const studentById = new Map(
+          studentsWithPhotos.map((s: any) => [
+            s.id,
+            { name: s.name, admNo: s.admNo, class: s.class, father: s.father },
+          ])
+        );
+        derivedFeePayments = merged.enrichedPayments
+          .filter((p) => !p.isLegacySuperseded)
+          .slice(0, 250)
+          .map((p) => ({
+            ...p,
+            student: studentById.get(p.studentId) || null,
+          }));
+      }
+    } else if (feeDepth === "summary" && flatFeeSummaries) {
+      enrichedStudents = mergeFeeSummariesOntoStudents(
+        studentsWithPhotos,
+        flatFeeSummaries.allMonthlyFees,
+        flatFeeSummaries.paymentAggs
+      );
+    }
+
+    // ── Build attendance map ───────────────────────────────────────────────
+    let attendanceMap: Record<string, Record<string, string>> | undefined = undefined;
+    if (needsAttendance) {
+      attendanceMap = {};
+      for (const att of attendanceRecords) {
+        if (!attendanceMap[att.date]) attendanceMap[att.date] = {};
+        attendanceMap[att.date][String(att.studentId)] = att.status;
+      }
     }
 
     return NextResponse.json({
       ok: true,
-      hasDbData: students.length > 0 || teachers.length > 0,
+      hasDbData: rawStudents.length > 0 || rawTeachers.length > 0,
       feeGeneration,
+      attendanceScope: needsAttendance ? attendanceScope : undefined,
       data: {
-        students: enrichedStudents,
-        teachers: teachersWithPhotos,
-        examResults,
+        students: needsStudents ? enrichedStudents : undefined,
+        teachers: needsTeachers ? teachersWithPhotos : undefined,
+        examResults: needsExams ? examResults : undefined,
         attendanceMap,
-        feePayments,
-        setting,
+        feePayments: derivedFeePayments,
+        setting: needsSetting ? setting : undefined,
       },
     });
   } catch (err: any) {

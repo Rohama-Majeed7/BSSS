@@ -4,13 +4,58 @@ import { handlePrismaError, logApiError } from "@/lib/prismaError";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    const results = await prisma.examResult.findMany({
-      orderBy: { id: "desc" },
-      include: { student: { select: { name: true, admNo: true, class: true, father: true } } },
+    const { searchParams } = new URL(req.url);
+    const studentIdParam = searchParams.get("studentId");
+    const term = searchParams.get("term")?.trim();
+    const pageParam = searchParams.get("page");
+    const limitParam = searchParams.get("limit");
+    const hasPagination = pageParam !== null || limitParam !== null;
+    const page = Math.max(1, Number(pageParam || 1) || 1);
+    const limit = hasPagination
+      ? Math.min(200, Math.max(1, Number(limitParam || 50) || 50))
+      : undefined;
+
+    const where: any = {};
+    if (studentIdParam && Number(studentIdParam) > 0) where.studentId = Number(studentIdParam);
+    if (term) where.term = term;
+
+    const [results, total] = await Promise.all([
+      prisma.examResult.findMany({
+        where,
+        orderBy: { id: "desc" },
+        select: {
+          id: true,
+          studentId: true,
+          term: true,
+          date: true,
+          rank: true,
+          remarks: true,
+          subjects: true,
+          createdAt: true,
+          student: { select: { name: true, admNo: true, class: true, father: true } },
+        },
+        ...(limit ? { skip: (page - 1) * limit, take: limit } : {}),
+      }),
+      hasPagination ? prisma.examResult.count({ where }) : Promise.resolve(0),
+    ]);
+
+    return NextResponse.json({
+      ok: true,
+      results,
+      ...(hasPagination && limit
+        ? {
+            pagination: {
+              page,
+              limit,
+              total,
+              totalPages: Math.max(1, Math.ceil(total / limit)),
+              hasMore: page * limit < total,
+            },
+          }
+        : {}),
     });
-    return NextResponse.json({ ok: true, results });
   } catch (err: any) {
     logApiError("GET /api/exams", err);
     const { message, status } = handlePrismaError(err, "fetch exam results");

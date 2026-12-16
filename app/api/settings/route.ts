@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handlePrismaError, logApiError } from "@/lib/prismaError";
+import {
+  getCachedSchoolSetting,
+  setCachedSchoolSetting,
+  SCHOOL_SETTING_SELECT,
+} from "@/lib/settings-cache";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const setting = await prisma.schoolSetting.findFirst();
+    const setting = await getCachedSchoolSetting();
     return NextResponse.json({ ok: true, setting });
   } catch (err: any) {
     logApiError("GET /api/settings", err);
@@ -22,6 +27,7 @@ export async function POST(req: Request) {
 
     const setting = await prisma.schoolSetting.upsert({
       where: { id: 1 },
+      select: SCHOOL_SETTING_SELECT,
       update: {
         ...(logo !== undefined && { logo }),
         ...(sign !== undefined && { sign }),
@@ -37,6 +43,7 @@ export async function POST(req: Request) {
       },
     });
 
+    setCachedSchoolSetting(setting);
     return NextResponse.json({ ok: true, setting });
   } catch (err: any) {
     logApiError("POST /api/settings", err);

@@ -13,14 +13,48 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+const TEACHER_LIST_SELECT = {
+  id: true,
+  empId: true,
+  name: true,
+  role: true,
+  cnic: true,
+  phone: true,
+  address: true,
+  basic: true,
+  allowance: true,
+  deduction: true,
+  att: true,
+  payStatus: true,
+  photo: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+export async function GET(req: Request) {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user) {
       return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
     }
 
-    const teachers = await prisma.teacher.findMany({ orderBy: { id: "asc" } });
+    const { searchParams } = new URL(req.url);
+    const pageParam = searchParams.get("page");
+    const limitParam = searchParams.get("limit");
+    const hasPagination = pageParam !== null || limitParam !== null;
+    const page = Math.max(1, Number(pageParam || 1) || 1);
+    const limit = hasPagination
+      ? Math.min(200, Math.max(1, Number(limitParam || 50) || 50))
+      : undefined;
+
+    const [teachers, total] = await Promise.all([
+      prisma.teacher.findMany({
+        select: TEACHER_LIST_SELECT,
+        orderBy: { id: "asc" },
+        ...(limit ? { skip: (page - 1) * limit, take: limit } : {}),
+      }),
+      hasPagination ? prisma.teacher.count() : Promise.resolve(0),
+    ]);
 
     const teachersWithPhotos = await Promise.all(
       teachers.map(async (teacher) => ({
@@ -29,7 +63,21 @@ export async function GET() {
       }))
     );
 
-    return NextResponse.json({ ok: true, teachers: teachersWithPhotos });
+    return NextResponse.json({
+      ok: true,
+      teachers: teachersWithPhotos,
+      ...(hasPagination && limit
+        ? {
+            pagination: {
+              page,
+              limit,
+              total,
+              totalPages: Math.max(1, Math.ceil(total / limit)),
+              hasMore: page * limit < total,
+            },
+          }
+        : {}),
+    });
   } catch (err: any) {
     logApiError("GET /api/staff", err);
     const { message, status } = handlePrismaError(err, "fetch staff");

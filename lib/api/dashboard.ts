@@ -32,22 +32,64 @@ export interface DashboardData {
 export interface InitResponse {
   ok: boolean;
   hasDbData: boolean;
+  attendanceScope?: "today" | "all";
   data: DashboardData;
 }
 
 /**
- * Fetch all initial application data and dashboard statistics in a single call from the database.
+ * Supported module names for the ?module= param on /api/init.
+ * Pass the active tab name to fetch only what that module needs.
+ * Omit (or use "all") to fetch everything.
  */
-export async function getDashboardData(): Promise<DashboardData> {
-  const res = await api.get<InitResponse>("/api/init");
-  return (
-    res.data || {
-      students: [],
-      teachers: [],
-      examResults: [],
-      attendanceMap: {},
-      feePayments: [],
-      setting: null,
-    }
-  );
+export type InitModule =
+  | "all"
+  | "dashboard"
+  | "students"
+  | "fees"
+  | "attendance"
+  | "results"
+  | "staff"
+  | "idcards"
+  | "slc"
+  | "excelhub";
+
+export interface GetDashboardDataOptions {
+  skipStudents?: boolean;
+  skipTeachers?: boolean;
+  withSetting?: boolean;
+  attendanceScope?: "today" | "all";
+}
+
+/**
+ * Fetch application data for the given module from the database.
+ * Passing module="all" (the default) returns every collection.
+ */
+export async function getDashboardData(
+  module: InitModule = "all",
+  options?: GetDashboardDataOptions
+): Promise<DashboardData & { attendanceScope?: "today" | "all" }> {
+  const params = new URLSearchParams();
+  if (module && module !== "all") {
+    params.set("module", module);
+  }
+  if (options?.skipStudents) params.set("skipStudents", "1");
+  if (options?.skipTeachers) params.set("skipTeachers", "1");
+  if (options?.withSetting !== undefined) {
+    params.set("withSetting", options.withSetting ? "1" : "0");
+  }
+  if (options?.attendanceScope) {
+    params.set("attendanceScope", options.attendanceScope);
+  }
+  const qs = params.toString();
+  const url = qs ? `/api/init?${qs}` : "/api/init";
+  const res = await api.get<InitResponse>(url);
+  const data = res.data || {
+    students: [],
+    teachers: [],
+    examResults: [],
+    attendanceMap: {},
+    feePayments: [],
+    setting: null,
+  };
+  return { ...data, attendanceScope: res.attendanceScope };
 }

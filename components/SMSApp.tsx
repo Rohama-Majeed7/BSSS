@@ -70,6 +70,7 @@ import {
   StudentRecord,
   StaffRecord,
   ExamResultRecord,
+  type InitModule,
 } from "@/lib/api";
 
 export interface SMSAppProps {
@@ -142,6 +143,26 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
 
   const [isDbConnected, setIsDbConnected] = useState(false);
 
+  // Track loaded collections & in-flight requests to avoid redundant fetches / duplicate calls
+  type LoadedCollection =
+    | "studentsBasic"
+    | "studentsSummary"
+    | "studentsFull"
+    | "teachers"
+    | "exams"
+    | "attendanceToday"
+    | "attendanceFull"
+    | "setting";
+  const loadedCollections = React.useRef<Set<LoadedCollection>>(new Set());
+  const inFlightLoads = React.useRef<Map<string, Promise<void>>>(new Map());
+  const latestDataRef = React.useRef({
+    students,
+    teachers,
+    examResults,
+    attendanceMap,
+  });
+  latestDataRef.current = { students, teachers, examResults, attendanceMap };
+
   const showToast = (msg: string, type: "success" | "error" | "warning" | "info" = "success") => {
     setToastMessage(msg);
     setToastType(type);
@@ -151,10 +172,150 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     }, type === "error" ? 5000 : 3200);
   };
 
-  // Sync tab with URL and browser history (handles refresh, back/forward buttons, direct entry)
+  // Map a tab name to the module param /api/init understands
+  const tabToModule = (tab: string): InitModule => {
+    const map: Record<string, InitModule> = {
+      dashboard: "dashboard",
+      students: "students",
+      attendance: "attendance",
+      fees: "fees",
+      results: "results",
+      idcards: "idcards",
+      slc: "slc",
+      staff: "staff",
+      excelhub: "excelhub",
+    };
+    return map[tab] || "dashboard";
+  };
+
+  /**
+   * Merge new data returned from /api/init into React state and mark covered collections.
+   */
+  const mergeData = (data: any, module: InitModule) => {
+    if (data.students !== undefined) {
+      const nextStudents = Array.isArray(data.students) ? data.students : [];
+      latestDataRef.current.students = nextStudents;
+      setStudents(nextStudents);
+      loadedCollections.current.add("studentsBasic");
+      if (module === "dashboard" || module === "students") {
+        loadedCollections.current.add("studentsSummary");
+      }
+      if (module === "fees" || module === "excelhub" || module === "all") {
+        loadedCollections.current.add("studentsSummary");
+        loadedCollections.current.add("studentsFull");
+      }
+    }
+    if (data.teachers !== undefined) {
+      const nextTeachers = Array.isArray(data.teachers) ? data.teachers : [];
+      latestDataRef.current.teachers = nextTeachers;
+      setTeachers(nextTeachers);
+      loadedCollections.current.add("teachers");
+    }
+    if (data.examResults !== undefined) {
+      const nextResults = Array.isArray(data.examResults) ? data.examResults : [];
+      latestDataRef.current.examResults = nextResults;
+      setExamResults(nextResults);
+      loadedCollections.current.add("exams");
+    }
+    if (data.attendanceMap !== undefined && typeof data.attendanceMap === "object") {
+      if (data.attendanceScope === "today") {
+        const mergedAtt = { ...latestDataRef.current.attendanceMap, ...data.attendanceMap };
+        latestDataRef.current.attendanceMap = mergedAtt;
+        setAttendanceMap(mergedAtt);
+        loadedCollections.current.add("attendanceToday");
+      } else {
+        latestDataRef.current.attendanceMap = data.attendanceMap;
+        setAttendanceMap(data.attendanceMap);
+        loadedCollections.current.add("attendanceToday");
+        loadedCollections.current.add("attendanceFull");
+      }
+    }
+    if (data.setting !== undefined) {
+      loadedCollections.current.add("setting");
+      if (data.setting) {
+        if (data.setting.logo) setCustomLogo(data.setting.logo);
+        if (data.setting.sign) setCustomSign(data.setting.sign);
+        if (data.setting.feeReminderTemplate) setFeeReminderTemplate(data.setting.feeReminderTemplate);
+        if (data.setting.reminderSentLog) setMonthlyReminderSentLog(data.setting.reminderSentLog);
+      }
+    }
+  };
+
+  /**
+   * Compute missing collections for a module and fetch ONLY what is not yet loaded.
+   * Deduplicates concurrent identical requests (e.g. React StrictMode double mount / fast tab clicks).
+   */
+  const loadModule = async (module: InitModule, force = false, showErrorToast = true) => {
+    const loaded = loadedCollections.current;
+    const needsStudentsFull = module === "fees" || module === "excelhub" || module === "all";
+    const needsStudentsSummary = module === "dashboard" || module === "students";
+    const needsStudentsAny =
+      needsStudentsFull ||
+      needsStudentsSummary ||
+      ["attendance", "results", "idcards", "slc"].includes(module);
+    const needsTeachers = ["dashboard", "staff", "idcards", "excelhub", "all"].includes(module);
+    const needsExams = ["results", "excelhub", "all"].includes(module);
+    const needsAttFull = ["attendance", "excelhub", "all"].includes(module);
+    const needsAttToday = module === "dashboard";
+    const needsSetting = !loaded.has("setting");
+
+    const hasRequiredStudents = !needsStudentsAny
+      ? true
+      : needsStudentsFull
+        ? loaded.has("studentsFull")
+        : needsStudentsSummary
+          ? loaded.has("studentsSummary")
+          : loaded.has("studentsBasic");
+    const hasRequiredTeachers = !needsTeachers || loaded.has("teachers");
+    const hasRequiredExams = !needsExams || loaded.has("exams");
+    const hasRequiredAtt = needsAttFull
+      ? loaded.has("attendanceFull")
+      : needsAttToday
+        ? loaded.has("attendanceToday")
+        : true;
+
+    if (!force && hasRequiredStudents && hasRequiredTeachers && hasRequiredExams && hasRequiredAtt && !needsSetting) {
+      return;
+    }
+
+    const skipStudents = !force && hasRequiredStudents;
+    const skipTeachers = !force && hasRequiredTeachers;
+    const withSetting = force ? module === "all" || needsSetting : needsSetting;
+    const dedupKey = `${module}|${skipStudents ? 1 : 0}|${skipTeachers ? 1 : 0}|${withSetting ? 1 : 0}|${force ? 1 : 0}`;
+
+    const existingPromise = inFlightLoads.current.get(dedupKey);
+    if (existingPromise) {
+      return existingPromise;
+    }
+
+    const reqPromise = (async () => {
+      try {
+        const data = await getDashboardData(module, {
+          skipStudents,
+          skipTeachers,
+          withSetting,
+          attendanceScope: module === "dashboard" ? "today" : "all",
+        });
+        setIsDbConnected(true);
+        mergeData(data, module);
+      } catch (err: any) {
+        setIsDbConnected(false);
+        const errorMsg = err.message || "Could not connect to PostgreSQL database.";
+        if (showErrorToast) showToast(`Database error: ${errorMsg}`, "error");
+      } finally {
+        inFlightLoads.current.delete(dedupKey);
+      }
+    })();
+
+    inFlightLoads.current.set(dedupKey, reqPromise);
+    return reqPromise;
+  };
+
+  // Initial mount: resolve actual starting tab synchronously (URL -> ?tab -> localStorage)
+  // before making ONE single /api/init call, and listen to browser back/forward history.
   useEffect(() => {
-    const syncTabFromLocation = () => {
-      if (typeof window === "undefined") return;
+    const resolveTabFromLocation = () => {
+      if (typeof window === "undefined") return activeTab;
       const pathSegment = window.location.pathname.replace(/^\//, "").split("/")[0].toLowerCase();
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab")?.toLowerCase();
@@ -172,17 +333,27 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
         }
       }
 
-      if (resolvedTab) {
-        setActiveTab(resolvedTab);
-      }
       if (classParam) {
         setStudentsClassFilter(classParam);
       }
+      return resolvedTab || activeTab;
     };
 
-    syncTabFromLocation();
-    window.addEventListener("popstate", syncTabFromLocation);
-    return () => window.removeEventListener("popstate", syncTabFromLocation);
+    const startingTab = resolveTabFromLocation();
+    if (startingTab !== activeTab) {
+      setActiveTab(startingTab);
+    }
+    loadModule(tabToModule(startingTab), false, true);
+
+    const handlePopState = () => {
+      const nextTab = resolveTabFromLocation();
+      setActiveTab(nextTab);
+      loadModule(tabToModule(nextTab), false, false);
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Universal tab switcher that preserves URL routing and browser history
@@ -210,38 +381,11 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
       }
       window.history.pushState(null, "", url.pathname + url.search);
     }
-  };
 
-  // Centralized function to load / refresh real data from PostgreSQL database via modular API
-  const refreshAllData = async (showErrorToast = true) => {
-    try {
-      const data = await getDashboardData();
-      setIsDbConnected(true);
-      setStudents(Array.isArray(data.students) ? data.students : []);
-      setTeachers(Array.isArray(data.teachers) ? data.teachers : []);
-      setExamResults(Array.isArray(data.examResults) ? data.examResults : []);
-      setAttendanceMap(data.attendanceMap || {});
-      if (data.setting) {
-        if (data.setting.logo) setCustomLogo(data.setting.logo);
-        if (data.setting.sign) setCustomSign(data.setting.sign);
-        if (data.setting.feeReminderTemplate) setFeeReminderTemplate(data.setting.feeReminderTemplate);
-        if (data.setting.reminderSentLog) setMonthlyReminderSentLog(data.setting.reminderSentLog);
-      }
-    } catch (err: any) {
-      setIsDbConnected(false);
-      const errorMsg = err.message || "Could not connect to PostgreSQL database.";
-      if (showErrorToast) showToast(`Database error: ${errorMsg}`, "error");
-      setStudents([]);
-      setTeachers([]);
-      setExamResults([]);
-      setAttendanceMap({});
-    }
+    // Lazy-load only the missing collections for this tab
+    const module = tabToModule(normalizedTab);
+    loadModule(module, false, false);
   };
-
-  // Initial database load on component mount
-  useEffect(() => {
-    refreshAllData(true);
-  }, []);
 
   // Tab titles
   const tabTitles: Record<string, string> = {
@@ -277,8 +421,17 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
   // Student CRUD handlers
   const handleSaveStudent = async (data: any) => {
     try {
-      await saveStudent(data);
-      await refreshAllData(false);
+      const saved = await saveStudent(data);
+      // Update state directly from the mutation response — no full re-fetch needed
+      setStudents((prev) => {
+        const idx = prev.findIndex((s) => s.id === saved.id);
+        if (idx >= 0) {
+          const next = [...prev];
+          next[idx] = saved;
+          return next;
+        }
+        return [saved, ...prev];
+      });
       showToast(data.id ? "Student updated successfully." : "New student admitted and saved to database!", "success");
     } catch (err: any) {
       if (!err.message?.includes("Failed to save student record.") && !err.message?.includes("exists")) {
@@ -291,7 +444,7 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
   const handleDeleteStudent = async (id: number) => {
     try {
       await deleteStudent(id);
-      await refreshAllData(false);
+      setStudents((prev) => prev.filter((s) => s.id !== id));
       showToast("Student deleted from database.", "success");
     } catch (err: any) {
       showToast(`Error deleting student: ${err.message || "Could not reach the database."}`, "error");
@@ -302,7 +455,8 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
   const handleSaveAttendance = async (date: string, mapForDate: Record<string, string>) => {
     try {
       await saveAttendance(date, mapForDate);
-      await refreshAllData(false);
+      // Merge only the saved date into the existing attendance map
+      setAttendanceMap((prev) => ({ ...prev, [date]: { ...(prev[date] || {}), ...mapForDate } }));
       showToast(`Attendance saved for ${date} in database.`, "success");
     } catch (err: any) {
       showToast(`Attendance save failed: ${err.message || "Could not reach the database."}`, "error");
@@ -327,19 +481,27 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
         payMethod: data.method,
         payRemarks: data.remarks,
       });
-      await refreshAllData(false);
+
+      // Update the affected student in state directly from the response
+      const updatedStudent = {
+        ...s,
+        ...(res.student || {}),
+        monthlyFees: res.monthlyFees || s.monthlyFees,
+        feeSummary: res.feeSummary || s.feeSummary,
+        feePayments: res.payment
+          ? [res.payment, ...(Array.isArray(s.feePayments) ? s.feePayments : [])]
+          : s.feePayments,
+      };
+      setStudents((prev) =>
+        prev.map((item) => (item.id === data.studentId ? updatedStudent : item))
+      );
+
       showToast(
         res.payment
           ? "Payment recorded and allocated oldest-first!"
           : "Fee adjustment applied successfully!",
         "success"
       );
-      const updatedStudent = {
-        ...s,
-        ...(res.student || {}),
-        monthlyFees: res.monthlyFees || s.monthlyFees,
-        feeSummary: res.feeSummary || s.feeSummary,
-      };
       handleViewFeeReceipt(updatedStudent, res.payment || undefined, data.billingMonth);
     } catch (err: any) {
       if (!err.message?.includes("Failed to record fee payment.")) {
@@ -353,7 +515,8 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
   const handleGenerateMonthFees = async (billingMonth: string) => {
     try {
       const res = await generateMonthlyFees({ billingMonth });
-      await refreshAllData(false);
+      // After bulk fee generation, refresh the fees module to get updated monthlyFees/feeSummary
+      await loadModule("fees", true, false);
       if (res.generatedCount > 0 || res.settledFromAdvanceCount > 0) {
         showToast(
           `Generated ${res.generatedCount} fee record(s) for ${res.billingMonth}${res.settledFromAdvanceCount > 0
@@ -403,7 +566,15 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
   const handleSaveResult = async (data: any) => {
     try {
       const saved = await saveExamResult(data);
-      await refreshAllData(false);
+      setExamResults((prev) => {
+        const idx = prev.findIndex((r) => r.id === saved.id);
+        if (idx >= 0) {
+          const next = [...prev];
+          next[idx] = saved;
+          return next;
+        }
+        return [saved, ...prev];
+      });
       showToast(data.id ? "Exam result updated in database." : "Exam marks saved to database!", "success");
       if (saved) {
         handleViewDMC(saved);
@@ -419,7 +590,7 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
   const handleDeleteResult = async (id: number) => {
     try {
       await deleteExamResult(id);
-      await refreshAllData(false);
+      setExamResults((prev) => prev.filter((r) => r.id !== id));
       showToast("Exam record deleted from database.", "success");
     } catch (err: any) {
       showToast(`Error deleting result: ${err.message || "Could not reach the database."}`, "error");
@@ -458,8 +629,16 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
   // Staff CRUD handlers
   const handleSaveTeacher = async (data: any) => {
     try {
-      await saveStaff(data);
-      await refreshAllData(false);
+      const saved = await saveStaff(data);
+      setTeachers((prev) => {
+        const idx = prev.findIndex((t) => t.id === saved.id);
+        if (idx >= 0) {
+          const next = [...prev];
+          next[idx] = saved;
+          return next;
+        }
+        return [...prev, saved];
+      });
       showToast(data.id ? "Faculty profile updated in database." : "New faculty member saved to database!", "success");
     } catch (err: any) {
       if (!err.message?.includes("Failed to save faculty record.")) {
@@ -472,7 +651,7 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
   const handleDeleteStaff = async (id: number) => {
     try {
       await deleteStaff(id);
-      await refreshAllData(false);
+      setTeachers((prev) => prev.filter((t) => t.id !== id));
       showToast("Faculty member removed from database.", "success");
     } catch (err: any) {
       showToast(`Error removing faculty: ${err.message || "Could not reach the database."}`, "error");
@@ -483,8 +662,8 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     const t = teachers.find((item) => item.id === id);
     if (!t) return;
     try {
-      await cycleStaffAttendance(t);
-      await refreshAllData(false);
+      const saved = await cycleStaffAttendance(t);
+      setTeachers((prev) => prev.map((item) => (item.id === id ? saved : item)));
       showToast(`Attendance updated for ${t.name}.`, "success");
     } catch (err: any) {
       showToast(`Attendance update failed: ${err.message || "Could not reach the database."}`, "error");
@@ -495,8 +674,8 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     const t = teachers.find((item) => item.id === id);
     if (!t) return;
     try {
-      await togglePayrollStatus(t);
-      await refreshAllData(false);
+      const saved = await togglePayrollStatus(t);
+      setTeachers((prev) => prev.map((item) => (item.id === id ? saved : item)));
       showToast(`Salary payment status updated for ${t.name}.`, "success");
     } catch (err: any) {
       showToast(`Pay status update failed: ${err.message || "Could not reach the database."}`, "error");
@@ -532,8 +711,10 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
       return;
     }
     try {
-      await saveStudentSLC(s, slcData);
-      await refreshAllData(false);
+      const saved = await saveStudentSLC(s, slcData);
+      setStudents((prev) =>
+        prev.map((item) => (item.id === studentId ? { ...item, ...saved } : item))
+      );
       showToast("SLC details saved to database.", "success");
     } catch (err: any) {
       showToast(`SLC save failed: ${err.message || "Could not reach the database."}`, "error");
@@ -586,21 +767,25 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     triggerA4Print(buildExecutiveSummaryHTML(students, teachers));
   };
 
-  // Excel and JSON backup
-  const handleExportExcel = () => {
-    export7SheetExcel(students, attendanceMap, examResults, teachers);
+  // Excel and JSON backup (ensure all collections are loaded if invoked before visiting every tab)
+  const handleExportExcel = async () => {
+    await loadModule("excelhub", false, false);
+    const cur = latestDataRef.current;
+    export7SheetExcel(cur.students, cur.attendanceMap, cur.examResults, cur.teachers);
     showToast("7-Sheet Excel workbook downloaded!");
   };
 
-  const handleExportJSON = () => {
+  const handleExportJSON = async () => {
+    await loadModule("excelhub", false, false);
+    const cur = latestDataRef.current;
     const data = {
       version: 8,
       exportedAt: new Date().toISOString(),
       school: SCHOOL_INFO,
-      students,
-      teachers,
-      examResults,
-      attendanceMap,
+      students: cur.students,
+      teachers: cur.teachers,
+      examResults: cur.examResults,
+      attendanceMap: cur.attendanceMap,
       feeReminderTemplate,
       monthlyReminderSentLog,
     };
@@ -715,8 +900,9 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
               }}
               onDeleteStudent={handleDeleteStudent}
               onViewIDCard={() => switchTab("idcards")}
-              onViewResult={(s) => {
-                const res = examResults.find((r) => r.studentId === s.id);
+              onViewResult={async (s) => {
+                await loadModule("results", false, false);
+                const res = latestDataRef.current.examResults.find((r) => r.studentId === s.id);
                 if (res) handleViewDMC(res);
                 else {
                   setEditingResult({ studentId: s.id });

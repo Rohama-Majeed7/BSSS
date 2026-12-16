@@ -12,24 +12,131 @@ import {
 } from "@/lib/storage";
 import {
   attachFeeLedgersToStudents,
+  attachFeeSummariesToStudents,
   ensureCurrentMonthFeeForStudent,
-  ensureCurrentMonthFees,
+  fetchFlatFeeLedgers,
+  fetchFlatFeeSummaries,
+  mergeFeeLedgersOntoStudents,
+  mergeFeeSummariesOntoStudents,
 } from "@/lib/fees";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+const STUDENT_LIST_SELECT = {
+  id: true,
+  admNo: true,
+  receiptNo: true,
+  name: true,
+  father: true,
+  fatherCnic: true,
+  class: true,
+  gender: true,
+  dob: true,
+  bform: true,
+  phone: true,
+  fee: true,
+  adj: true,
+  paid: true,
+  advanceBalance: true,
+  payDate: true,
+  payMethod: true,
+  payRemarks: true,
+  address: true,
+  status: true,
+  admClass: true,
+  admDate: true,
+  leaveClass: true,
+  leaveDate: true,
+  conduct: true,
+  leaveReason: true,
+  photo: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+export async function GET(req: Request) {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user) {
       return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
     }
 
-    await ensureCurrentMonthFees();
+    const { searchParams } = new URL(req.url);
+    const pageParam = searchParams.get("page");
+    const limitParam = searchParams.get("limit");
+    const classFilter = searchParams.get("class")?.trim() || "";
+    const statusFilter = searchParams.get("status")?.trim() || "";
+    const search = searchParams.get("search")?.trim() || "";
+    const feesMode = (searchParams.get("fees") || "full").toLowerCase().trim();
 
-    const students = await prisma.student.findMany({
-      orderBy: { id: "desc" },
-    });
+    const hasPagination = pageParam !== null || limitParam !== null;
+    const page = Math.max(1, Number(pageParam || 1) || 1);
+    const limit = hasPagination
+      ? Math.min(200, Math.max(1, Number(limitParam || 50) || 50))
+      : undefined;
+
+    const where: any = {};
+    if (classFilter) where.class = classFilter;
+    if (statusFilter) where.status = statusFilter;
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: "insensitive" } },
+        { admNo: { contains: search, mode: "insensitive" } },
+        { father: { contains: search, mode: "insensitive" } },
+        { phone: { contains: search } },
+        { bform: { contains: search } },
+      ];
+    }
+
+    const hasFilters = Boolean(classFilter || statusFilter || search);
+
+    // Fast unpaginated unfiltered path: fetch students and fees in 1 parallel DB roundtrip
+    if (!hasPagination && !hasFilters) {
+      const [students, fullLedgers, summaryLedgers] = await Promise.all([
+        prisma.student.findMany({ select: STUDENT_LIST_SELECT, orderBy: { id: "desc" } }),
+        feesMode === "full" ? fetchFlatFeeLedgers() : Promise.resolve(null),
+        feesMode === "summary" ? fetchFlatFeeSummaries() : Promise.resolve(null),
+      ]);
+
+      const studentsWithPhotos = await Promise.all(
+        students.map(async (student) => ({
+          ...student,
+          photoUrl: await getStudentPhotoUrl(student.photo),
+        }))
+      );
+
+      let enrichedStudents: any[] = studentsWithPhotos;
+      if (feesMode === "full" && fullLedgers) {
+        enrichedStudents = mergeFeeLedgersOntoStudents(
+          studentsWithPhotos,
+          fullLedgers.allMonthlyFees,
+          fullLedgers.allPayments,
+          fullLedgers.allAllocations
+        ).enrichedStudents;
+      } else if (feesMode === "summary" && summaryLedgers) {
+        enrichedStudents = mergeFeeSummariesOntoStudents(
+          studentsWithPhotos,
+          summaryLedgers.allMonthlyFees,
+          summaryLedgers.paymentAggs
+        );
+      }
+
+      return NextResponse.json({
+        ok: true,
+        students: enrichedStudents,
+      });
+    }
+
+    // Filtered / paginated path
+    const [students, total] = await Promise.all([
+      prisma.student.findMany({
+        where,
+        select: STUDENT_LIST_SELECT,
+        orderBy: { id: "desc" },
+        ...(limit ? { skip: (page - 1) * limit, take: limit } : {}),
+      }),
+      hasPagination ? prisma.student.count({ where }) : Promise.resolve(0),
+    ]);
 
     const studentsWithPhotos = await Promise.all(
       students.map(async (student) => ({
@@ -38,11 +145,27 @@ export async function GET() {
       }))
     );
 
-    const enrichedStudents = await attachFeeLedgersToStudents(studentsWithPhotos);
+    let enrichedStudents: any[] = studentsWithPhotos;
+    if (feesMode === "full") {
+      enrichedStudents = await attachFeeLedgersToStudents(studentsWithPhotos);
+    } else if (feesMode === "summary") {
+      enrichedStudents = await attachFeeSummariesToStudents(studentsWithPhotos);
+    }
 
     return NextResponse.json({
       ok: true,
       students: enrichedStudents,
+      ...(hasPagination && limit
+        ? {
+            pagination: {
+              page,
+              limit,
+              total,
+              totalPages: Math.max(1, Math.ceil(total / limit)),
+              hasMore: page * limit < total,
+            },
+          }
+        : {}),
     });
   } catch (err: any) {
     logApiError("GET /api/students", err);

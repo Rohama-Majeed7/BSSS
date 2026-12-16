@@ -8,9 +8,55 @@ export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const date = searchParams.get("date");
-    const where = date ? { date } : {};
-    const records = await prisma.studentAttendance.findMany({ where });
-    return NextResponse.json({ ok: true, records });
+    const from = searchParams.get("from");
+    const to = searchParams.get("to");
+    const studentIdParam = searchParams.get("studentId");
+    const pageParam = searchParams.get("page");
+    const limitParam = searchParams.get("limit");
+    const hasPagination = pageParam !== null || limitParam !== null;
+    const page = Math.max(1, Number(pageParam || 1) || 1);
+    const limit = hasPagination
+      ? Math.min(500, Math.max(1, Number(limitParam || 100) || 100))
+      : undefined;
+
+    const where: any = {};
+    if (date) {
+      where.date = date;
+    } else if (from || to) {
+      where.date = {
+        ...(from ? { gte: from } : {}),
+        ...(to ? { lte: to } : {}),
+      };
+    }
+    if (studentIdParam && Number(studentIdParam) > 0) {
+      where.studentId = Number(studentIdParam);
+    }
+
+    const [records, total] = await Promise.all([
+      prisma.studentAttendance.findMany({
+        where,
+        orderBy: [{ date: "desc" }, { studentId: "asc" }],
+        select: { id: true, date: true, studentId: true, status: true },
+        ...(limit ? { skip: (page - 1) * limit, take: limit } : {}),
+      }),
+      hasPagination ? prisma.studentAttendance.count({ where }) : Promise.resolve(0),
+    ]);
+
+    return NextResponse.json({
+      ok: true,
+      records,
+      ...(hasPagination && limit
+        ? {
+            pagination: {
+              page,
+              limit,
+              total,
+              totalPages: Math.max(1, Math.ceil(total / limit)),
+              hasMore: page * limit < total,
+            },
+          }
+        : {}),
+    });
   } catch (err: any) {
     logApiError("GET /api/attendance", err);
     const { message, status } = handlePrismaError(err, "fetch attendance");

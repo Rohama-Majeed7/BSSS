@@ -120,6 +120,10 @@ export async function createPhotoUploadUrl(
     };
 }
 
+const SIGNED_URL_CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours (signed URLs valid 24h)
+const MAX_SIGNED_URL_CACHE = 2000;
+const signedUrlCache = new Map<string, { url: string; expiresAt: number }>();
+
 async function getSignedPhotoUrl(
     key: string | null | undefined,
     expectedPrefix?: AllowedPrefix
@@ -136,11 +140,22 @@ async function getSignedPhotoUrl(
         return null;
     }
 
+    const now = Date.now();
+    const cached = signedUrlCache.get(clean);
+    if (cached && cached.expiresAt > now) {
+        return cached.url;
+    }
+
     try {
         assertStorageConfigured();
         const command = new GetObjectCommand({ Bucket: bucket, Key: clean });
         // 24 hours expiry for read-only display
-        return await getSignedUrl(s3, command, { expiresIn: 86400 });
+        const signed = await getSignedUrl(s3, command, { expiresIn: 86400 });
+        if (signedUrlCache.size >= MAX_SIGNED_URL_CACHE) {
+            signedUrlCache.clear();
+        }
+        signedUrlCache.set(clean, { url: signed, expiresAt: now + SIGNED_URL_CACHE_TTL_MS });
+        return signed;
     } catch (err) {
         console.error("Failed to generate signed GET URL for key:", clean, err);
         return null;
@@ -188,6 +203,7 @@ async function deleteScopedPhoto(
 
     assertStorageConfigured();
     await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: clean }));
+    signedUrlCache.delete(clean);
 }
 
 /** Delete a photo object under students/ or teachers/. Throws on invalid key or S3 error. */
