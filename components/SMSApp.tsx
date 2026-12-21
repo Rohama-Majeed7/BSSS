@@ -21,6 +21,7 @@ import StaffModal from "@/components/staff/StaffModal";
 import DocModal from "@/components/modals/DocModal";
 import Toast from "@/components/ui/Toast";
 import Icon from "@/components/ui/Icon";
+import PageLoadingSkeleton from "@/components/ui/PageLoadingSkeleton";
 
 import TwinFeeReceipt from "@/components/docs/TwinFeeReceipt";
 import ResultCardDMC from "@/components/docs/ResultCardDMC";
@@ -51,6 +52,7 @@ import {
 } from "@/components/docs/MasterRegisters";
 import {
   getDashboardData,
+  getDashboardFeeSummaries,
   saveStudent,
   deleteStudent,
   saveAttendance,
@@ -86,6 +88,11 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     }
     return "dashboard";
   });
+  const [loadingModules, setLoadingModules] = useState<Record<string, boolean>>(() => ({
+    [initialTab && VALID_TABS.includes(initialTab.toLowerCase() as ValidTab)
+      ? initialTab.toLowerCase()
+      : "dashboard"]: true,
+  }));
 
   const [students, setStudents] = useState<any[]>([]);
   const [teachers, setTeachers] = useState<any[]>([]);
@@ -142,12 +149,18 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
   });
 
   const [isDbConnected, setIsDbConnected] = useState(false);
+  const [isDashboardLoading, setIsDashboardLoading] = useState(true);
+  const [dashboardFeeSummaryStatus, setDashboardFeeSummaryStatus] = useState<
+    "loading" | "ready" | "error"
+  >("loading");
 
   // Track loaded collections & in-flight requests to avoid redundant fetches / duplicate calls
   type LoadedCollection =
     | "studentsBasic"
+    | "studentsDashboard"
     | "studentsSummary"
     | "studentsFull"
+    | "teachersDashboard"
     | "teachers"
     | "exams"
     | "attendanceToday"
@@ -155,6 +168,7 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     | "setting";
   const loadedCollections = React.useRef<Set<LoadedCollection>>(new Set());
   const inFlightLoads = React.useRef<Map<string, Promise<void>>>(new Map());
+  const dashboardFeeSummaryLoad = React.useRef<Promise<void> | null>(null);
   const latestDataRef = React.useRef({
     students,
     teachers,
@@ -196,12 +210,16 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
       const nextStudents = Array.isArray(data.students) ? data.students : [];
       latestDataRef.current.students = nextStudents;
       setStudents(nextStudents);
-      loadedCollections.current.add("studentsBasic");
-      if (module === "dashboard" || module === "students") {
+      if (module === "dashboard") {
+        loadedCollections.current.add("studentsDashboard");
+      } else {
+        loadedCollections.current.add("studentsBasic");
+      }
+      if (["students", "fees", "excelhub", "all"].includes(module)) {
         loadedCollections.current.add("studentsSummary");
+        loadedCollections.current.add("studentsDashboard");
       }
       if (module === "fees" || module === "excelhub" || module === "all") {
-        loadedCollections.current.add("studentsSummary");
         loadedCollections.current.add("studentsFull");
       }
     }
@@ -209,7 +227,9 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
       const nextTeachers = Array.isArray(data.teachers) ? data.teachers : [];
       latestDataRef.current.teachers = nextTeachers;
       setTeachers(nextTeachers);
-      loadedCollections.current.add("teachers");
+      loadedCollections.current.add(
+        module === "dashboard" ? "teachersDashboard" : "teachers"
+      );
     }
     if (data.examResults !== undefined) {
       const nextResults = Array.isArray(data.examResults) ? data.examResults : [];
@@ -241,6 +261,63 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     }
   };
 
+  const loadDashboardFeeSummaries = (
+    dashboardStudents: Array<{
+      id: number;
+      fee: number;
+      adj?: number;
+      paid?: number;
+      advanceBalance?: number;
+    }>
+  ) => {
+    if (dashboardFeeSummaryLoad.current) {
+      return dashboardFeeSummaryLoad.current;
+    }
+
+    if (dashboardStudents.length === 0) {
+      setDashboardFeeSummaryStatus("ready");
+      return Promise.resolve();
+    }
+
+    setDashboardFeeSummaryStatus("loading");
+    const request = (async () => {
+      try {
+        const summaries = await getDashboardFeeSummaries(
+          dashboardStudents.map((student) => ({
+            id: student.id,
+            fee: Number(student.fee || 0),
+            adj: Number(student.adj || 0),
+            paid: Number(student.paid || 0),
+            advanceBalance: Number(student.advanceBalance || 0),
+          }))
+        );
+        const summaryById = new Map(summaries.map((summary) => [summary.id, summary]));
+        const nextStudents = latestDataRef.current.students.map((student: any) => {
+          const summary = summaryById.get(student.id);
+          return summary
+            ? { ...student, monthlyFees: summary.monthlyFees, feeSummary: summary.feeSummary }
+            : student;
+        });
+        latestDataRef.current.students = nextStudents;
+        setStudents(nextStudents);
+        setDashboardFeeSummaryStatus("ready");
+      } catch (err: any) {
+        setDashboardFeeSummaryStatus("error");
+        showToast(
+          `Could not load dashboard fee summaries: ${
+            err.message || "Please try again."
+          }`,
+          "error"
+        );
+      } finally {
+        dashboardFeeSummaryLoad.current = null;
+      }
+    })();
+
+    dashboardFeeSummaryLoad.current = request;
+    return request;
+  };
+
   /**
    * Compute missing collections for a module and fetch ONLY what is not yet loaded.
    * Deduplicates concurrent identical requests (e.g. React StrictMode double mount / fast tab clicks).
@@ -264,9 +341,15 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
       : needsStudentsFull
         ? loaded.has("studentsFull")
         : needsStudentsSummary
-          ? loaded.has("studentsSummary")
+          ? module === "dashboard"
+            ? loaded.has("studentsDashboard") || loaded.has("studentsSummary")
+            : loaded.has("studentsSummary")
           : loaded.has("studentsBasic");
-    const hasRequiredTeachers = !needsTeachers || loaded.has("teachers");
+    const hasRequiredTeachers =
+      !needsTeachers ||
+      (module === "dashboard"
+        ? loaded.has("teachersDashboard") || loaded.has("teachers")
+        : loaded.has("teachers"));
     const hasRequiredExams = !needsExams || loaded.has("exams");
     const hasRequiredAtt = needsAttFull
       ? loaded.has("attendanceFull")
@@ -275,9 +358,15 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
         : true;
 
     if (!force && hasRequiredStudents && hasRequiredTeachers && hasRequiredExams && hasRequiredAtt && !needsSetting) {
+      setLoadingModules((current) => ({ ...current, [module]: false }));
+      if (module === "dashboard") {
+        setIsDashboardLoading(false);
+        setDashboardFeeSummaryStatus("ready");
+      }
       return;
     }
 
+    setLoadingModules((current) => ({ ...current, [module]: true }));
     const skipStudents = !force && hasRequiredStudents;
     const skipTeachers = !force && hasRequiredTeachers;
     const withSetting = force ? module === "all" || needsSetting : needsSetting;
@@ -289,20 +378,40 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     }
 
     const reqPromise = (async () => {
+      if (module === "dashboard") {
+        if (!skipStudents) setIsDashboardLoading(true);
+        if (!skipStudents) {
+          setDashboardFeeSummaryStatus("loading");
+        }
+      }
       try {
         const data = await getDashboardData(module, {
           skipStudents,
           skipTeachers,
+          skipFeeSummary: module === "dashboard",
           withSetting,
           attendanceScope: module === "dashboard" ? "today" : "all",
         });
         setIsDbConnected(true);
         mergeData(data, module);
+        if (module === "dashboard") {
+          setIsDashboardLoading(false);
+          if (Array.isArray(data.students)) {
+            void loadDashboardFeeSummaries(data.students);
+          } else if (loaded.has("studentsSummary")) {
+            setDashboardFeeSummaryStatus("ready");
+          }
+        }
       } catch (err: any) {
         setIsDbConnected(false);
+        if (module === "dashboard") {
+          setIsDashboardLoading(false);
+          setDashboardFeeSummaryStatus("error");
+        }
         const errorMsg = err.message || "Could not connect to PostgreSQL database.";
         if (showErrorToast) showToast(`Database error: ${errorMsg}`, "error");
       } finally {
+        setLoadingModules((current) => ({ ...current, [module]: false }));
         inFlightLoads.current.delete(dedupKey);
       }
     })();
@@ -817,6 +926,8 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     reader.readAsText(file);
   };
 
+  const isActivePageLoading = loadingModules[tabToModule(activeTab)] || false;
+
   return (
     <div className="min-h-dvh lg:h-dvh w-full flex flex-col lg:flex-row bg-[#F8FAFC] text-[#0F172A] antialiased overflow-x-hidden lg:overflow-hidden">
       {/* Sidebar Navigation - Fixed height on desktop */}
@@ -861,12 +972,18 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
 
         {/* Viewport Content Panel */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden w-full min-w-0 min-h-0 flex flex-col">
+          {activeTab !== "dashboard" && isActivePageLoading ? (
+            <PageLoadingSkeleton />
+          ) : (
+            <>
           {/* Tab 1: Dashboard */}
           {activeTab === "dashboard" && (
             <DashboardView
               students={students}
               teachers={teachers}
               attendanceMap={attendanceMap}
+              isLoading={isDashboardLoading}
+              feeSummaryStatus={dashboardFeeSummaryStatus}
               onAdmitClick={() => {
                 setEditingStudent(null);
                 setIsStudentModalOpen(true);
@@ -1040,6 +1157,8 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
               onPrintPayrollRegister={handlePrintPayrollRegister}
               onPrintExecutiveSummary={handlePrintExecutiveSummary}
             />
+          )}
+            </>
           )}
         </div>
       </main>

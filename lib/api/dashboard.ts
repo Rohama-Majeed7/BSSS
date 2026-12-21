@@ -3,6 +3,7 @@ import { StudentRecord } from "./students";
 import { StaffRecord } from "./staff";
 import { ExamResultRecord } from "./results";
 import { FeePaymentRecord } from "./fees";
+import type { MonthlyFeeRecord, StudentFeeSummary } from "@/lib/fee-calc";
 
 export interface SchoolSettingRecord {
   id: number;
@@ -56,8 +57,23 @@ export type InitModule =
 export interface GetDashboardDataOptions {
   skipStudents?: boolean;
   skipTeachers?: boolean;
+  skipFeeSummary?: boolean;
   withSetting?: boolean;
   attendanceScope?: "today" | "all";
+}
+
+export interface DashboardFeeStudent {
+  id: number;
+  fee: number;
+  adj: number;
+  paid: number;
+  advanceBalance: number;
+}
+
+export interface DashboardFeeSummary {
+  id: number;
+  monthlyFees: MonthlyFeeRecord[];
+  feeSummary: StudentFeeSummary;
 }
 
 /**
@@ -74,6 +90,7 @@ export async function getDashboardData(
   }
   if (options?.skipStudents) params.set("skipStudents", "1");
   if (options?.skipTeachers) params.set("skipTeachers", "1");
+  if (options?.skipFeeSummary) params.set("skipFeeSummary", "1");
   if (options?.withSetting !== undefined) {
     params.set("withSetting", options.withSetting ? "1" : "0");
   }
@@ -92,4 +109,14 @@ export async function getDashboardData(
     setting: null,
   };
   return { ...data, attendanceScope: res.attendanceScope };
+}
+
+export async function getDashboardFeeSummaries(
+  students: DashboardFeeStudent[]
+): Promise<DashboardFeeSummary[]> {
+  const res = await api.post<{ ok: boolean; feeSummaries: DashboardFeeSummary[] }>(
+    "/api/dashboard/fee-summary",
+    { students }
+  );
+  return res.feeSummaries || [];
 }

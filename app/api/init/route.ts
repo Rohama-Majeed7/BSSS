@@ -48,6 +48,17 @@ const STUDENT_LIST_SELECT = {
   updatedAt: true,
 } as const;
 
+const DASHBOARD_STUDENT_SELECT = {
+  id: true,
+  class: true,
+  dob: true,
+  status: true,
+  fee: true,
+  adj: true,
+  paid: true,
+  advanceBalance: true,
+} as const;
+
 const TEACHER_LIST_SELECT = {
   id: true,
   empId: true,
@@ -66,6 +77,13 @@ const TEACHER_LIST_SELECT = {
   updatedAt: true,
 } as const;
 
+const DASHBOARD_TEACHER_SELECT = {
+  att: true,
+  basic: true,
+  allowance: true,
+  deduction: true,
+} as const;
+
 export async function GET(req: Request) {
   try {
     const session = await getServerSession(authOptions);
@@ -80,13 +98,13 @@ export async function GET(req: Request) {
     const module = (searchParams.get("module") || "all").toLowerCase().trim();
     const skipStudents = searchParams.get("skipStudents") === "1";
     const skipTeachers = searchParams.get("skipTeachers") === "1";
+    const skipFeeSummary = searchParams.get("skipFeeSummary") === "1";
     const withSettingParam = searchParams.get("withSetting");
     const attendanceScopeParam = searchParams.get("attendanceScope");
 
-    // Run lightweight idempotent month check only for modules that display fees
-    // (returns in 0 queries once verified for the current month; 1 indexed SQL check on cold start).
+    // Keep month generation out of dashboard startup; its fee summaries load afterward.
     const feeGeneration =
-      module === "all" || module === "dashboard" || module === "fees"
+      module === "all" || module === "fees"
         ? await maybeEnsureCurrentMonthFees()
         : { generatedCount: 0, currentBillingMonth: "" };
 
@@ -113,7 +131,7 @@ export async function GET(req: Request) {
           ? false
           : module === "all" || module === "dashboard";
 
-    const feeDepth: "full" | "summary" | "none" = !needsStudents
+    const feeDepth: "full" | "summary" | "none" = !needsStudents || skipFeeSummary
       ? "none"
       : module === "fees" || module === "excelhub" || module === "all"
         ? "full"
@@ -132,10 +150,16 @@ export async function GET(req: Request) {
       flatFeeSummaries,
     ] = await Promise.all([
       needsStudents
-        ? prisma.student.findMany({ select: STUDENT_LIST_SELECT, orderBy: { id: "desc" } })
+        ? prisma.student.findMany({
+            select: module === "dashboard" ? DASHBOARD_STUDENT_SELECT : STUDENT_LIST_SELECT,
+            orderBy: { id: "desc" },
+          })
         : Promise.resolve([] as any[]),
       needsTeachers
-        ? prisma.teacher.findMany({ select: TEACHER_LIST_SELECT, orderBy: { id: "asc" } })
+        ? prisma.teacher.findMany({
+            select: module === "dashboard" ? DASHBOARD_TEACHER_SELECT : TEACHER_LIST_SELECT,
+            orderBy: { id: "asc" },
+          })
         : Promise.resolve([] as any[]),
       needsExams
         ? prisma.examResult.findMany({
@@ -167,17 +191,19 @@ export async function GET(req: Request) {
     ]);
 
     // ── Resolve photo URLs using in-memory signed URL cache ────────────────
+    const needsStudentPhotos = needsStudents && module !== "dashboard";
+    const needsTeacherPhotos = needsTeachers && module !== "dashboard";
     const [studentsWithPhotos, teachersWithPhotos] = await Promise.all([
-      rawStudents.length > 0
+      needsStudentPhotos && rawStudents.length > 0
         ? Promise.all(
             rawStudents.map(async (s: any) => ({ ...s, photoUrl: await getStudentPhotoUrl(s.photo) }))
           )
-        : Promise.resolve([] as any[]),
-      rawTeachers.length > 0
+        : Promise.resolve(rawStudents),
+      needsTeacherPhotos && rawTeachers.length > 0
         ? Promise.all(
             rawTeachers.map(async (t: any) => ({ ...t, photoUrl: await getTeacherPhotoUrl(t.photo) }))
           )
-        : Promise.resolve([] as any[]),
+        : Promise.resolve(rawTeachers),
     ]);
 
     // ── Attach fee data in memory (zero duplicate DB queries) ──────────────

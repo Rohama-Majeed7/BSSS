@@ -9,6 +9,8 @@ interface DashboardViewProps {
   students: any[];
   teachers: any[];
   attendanceMap: Record<string, Record<string, string>>;
+  isLoading?: boolean;
+  feeSummaryStatus?: "loading" | "ready" | "error";
   onAdmitClick: () => void;
   onEnterMarksClick?: () => void;
   onPrintSummary: () => void;
@@ -22,6 +24,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   students,
   teachers,
   attendanceMap,
+  isLoading = false,
+  feeSummaryStatus = "ready",
   onAdmitClick,
   onEnterMarksClick,
   onPrintSummary,
@@ -48,18 +52,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       ? Math.round((presentCount / activeStudents.length) * 100)
       : 0;
 
-  const totalFeeExpected = activeStudents.reduce(
-    (sum, s) => sum + getStudentFeeOverview(s).summary.totalCharged,
-    0
-  );
-  const totalFeeCollected = activeStudents.reduce(
-    (sum, s) => sum + getStudentFeeOverview(s).summary.totalPaid,
-    0
-  );
-  const totalFeePending = activeStudents.reduce(
-    (sum, s) => sum + getStudentFeeOverview(s).summary.totalOutstanding,
-    0
-  );
+  const totalFeeExpected =
+    feeSummaryStatus === "ready"
+      ? activeStudents.reduce(
+          (sum, s) => sum + getStudentFeeOverview(s).summary.totalCharged,
+          0
+        )
+      : 0;
+  const totalFeeCollected =
+    feeSummaryStatus === "ready"
+      ? activeStudents.reduce(
+          (sum, s) => sum + getStudentFeeOverview(s).summary.totalPaid,
+          0
+        )
+      : 0;
+  const totalFeePending =
+    feeSummaryStatus === "ready"
+      ? activeStudents.reduce(
+          (sum, s) => sum + getStudentFeeOverview(s).summary.totalOutstanding,
+          0
+        )
+      : 0;
   const feeRate =
     totalFeeExpected > 0
       ? Math.round((totalFeeCollected / totalFeeExpected) * 100)
@@ -83,6 +96,42 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       activeStudents.length
     ).toFixed(1)
     : "0";
+
+  const feeValue = (value: React.ReactNode, width = "w-20") => {
+    if (feeSummaryStatus === "loading") {
+      return (
+        <span
+          aria-label="Loading fee summary"
+          className={`inline-block h-4 ${width} rounded bg-slate-200 animate-pulse align-middle`}
+        />
+      );
+    }
+    return feeSummaryStatus === "error" ? "Unavailable" : value;
+  };
+
+  if (isLoading) {
+    return (
+      <section
+        className="tab-panel p-3.5 sm:p-6 lg:p-8 space-y-4 sm:space-y-5 max-w-[1600px] mx-auto w-full min-w-0"
+        aria-label="Loading dashboard"
+        aria-busy="true"
+      >
+        <div className="h-36 rounded-xl bg-[#172554] animate-pulse" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div
+              key={index}
+              className="h-28 rounded-xl border border-[#E2E8F0] bg-white animate-pulse"
+            />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-5">
+          <div className="xl:col-span-2 h-96 rounded-xl border border-[#E2E8F0] bg-white animate-pulse" />
+          <div className="h-96 rounded-xl border border-[#E2E8F0] bg-white animate-pulse" />
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="tab-panel p-3.5 sm:p-6 lg:p-8 space-y-4 sm:space-y-5 max-w-[1600px] mx-auto w-full min-w-0">
@@ -169,10 +218,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Monthly Fee Collected
             </p>
             <h4 className="text-xl sm:text-2xl font-semibold text-[#16A34A] tracking-tight tabular-nums mt-1 truncate">
-              Rs. {totalFeeCollected.toLocaleString()}
+              {feeValue(`Rs. ${totalFeeCollected.toLocaleString()}`)}
             </h4>
             <p className="text-xs text-[#64748B] mt-1 tabular-nums">
-              {feeRate}% of Rs. {totalFeeExpected.toLocaleString()}
+              {feeValue(`${feeRate}% of Rs. ${totalFeeExpected.toLocaleString()}`, "w-28")}
             </p>
           </div>
           <div className="w-10 h-10 rounded-lg bg-green-50 text-[#16A34A] flex items-center justify-center flex-shrink-0">
@@ -187,7 +236,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Pending Fee Balance
             </p>
             <h4 className="text-xl sm:text-2xl font-semibold text-[#DC2626] tracking-tight tabular-nums mt-1 truncate">
-              Rs. {totalFeePending.toLocaleString()}
+              {feeValue(`Rs. ${totalFeePending.toLocaleString()}`)}
             </h4>
             <p className="text-xs text-[#64748B] mt-1">
               Send WhatsApp reminders in Fees
@@ -320,14 +369,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               const list = students.filter((s) => s.class === cls);
               const act = list.filter((s) => s.status === "Active");
               const left = list.filter((s) => s.status === "Left");
-              const collected = act.reduce(
-                (sum, s) => sum + getStudentFeeOverview(s).summary.totalPaid,
-                0
-              );
-              const due = act.reduce(
-                (sum, s) => sum + getStudentFeeOverview(s).summary.totalOutstanding,
-                0
-              );
+              const collected =
+                feeSummaryStatus === "ready"
+                  ? act.reduce(
+                      (sum, s) => sum + getStudentFeeOverview(s).summary.totalPaid,
+                      0
+                    )
+                  : 0;
+              const due =
+                feeSummaryStatus === "ready"
+                  ? act.reduce(
+                      (sum, s) => sum + getStudentFeeOverview(s).summary.totalOutstanding,
+                      0
+                    )
+                  : 0;
               let pres = 0;
               let abs = 0;
               act.forEach((s) => {
@@ -365,12 +420,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </div>
                   <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums text-[#64748B]">
                     <span>
-                      Collected: <strong className="font-medium text-[#16A34A]">Rs. {collected.toLocaleString()}</strong>
+                      Collected: <strong className="font-medium text-[#16A34A]">{feeValue(`Rs. ${collected.toLocaleString()}`, "w-14")}</strong>
                     </span>
                     <span>
                       Due:{" "}
                       <strong className={`font-medium ${due > 0 ? "text-[#DC2626]" : "text-[#64748B]"}`}>
-                        Rs. {due.toLocaleString()}
+                        {feeValue(`Rs. ${due.toLocaleString()}`, "w-14")}
                       </strong>
                     </span>
                   </div>
@@ -404,14 +459,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   const list = students.filter((s) => s.class === cls);
                   const act = list.filter((s) => s.status === "Active");
                   const left = list.filter((s) => s.status === "Left");
-                  const collected = act.reduce(
-                    (sum, s) => sum + getStudentFeeOverview(s).summary.totalPaid,
-                    0
-                  );
-                  const due = act.reduce(
-                    (sum, s) => sum + getStudentFeeOverview(s).summary.totalOutstanding,
-                    0
-                  );
+                  const collected =
+                    feeSummaryStatus === "ready"
+                      ? act.reduce(
+                          (sum, s) => sum + getStudentFeeOverview(s).summary.totalPaid,
+                          0
+                        )
+                      : 0;
+                  const due =
+                    feeSummaryStatus === "ready"
+                      ? act.reduce(
+                          (sum, s) => sum + getStudentFeeOverview(s).summary.totalOutstanding,
+                          0
+                        )
+                      : 0;
                   let pres = 0;
                   let abs = 0;
                   act.forEach((s) => {
@@ -444,13 +505,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         {pres} P / <span className="text-[#DC2626]">{abs} A</span>
                       </td>
                       <td className="px-3 py-2.5 text-right font-medium text-[#16A34A] tabular-nums whitespace-nowrap">
-                        Rs. {collected.toLocaleString()}
+                        {feeValue(`Rs. ${collected.toLocaleString()}`, "w-14")}
                       </td>
                       <td
                         className={`px-3 py-2.5 text-right font-medium tabular-nums whitespace-nowrap ${due > 0 ? "text-[#DC2626]" : "text-[#64748B]"
                           }`}
                       >
-                        Rs. {due.toLocaleString()}
+                        {feeValue(`Rs. ${due.toLocaleString()}`, "w-14")}
                       </td>
                       <td className="px-3 py-2.5 text-center text-[#64748B] tabular-nums whitespace-nowrap">
                         {avgAge}
@@ -493,7 +554,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     Total Expected Billing
                   </span>
                   <strong className="text-sm font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
-                    Rs. {totalFeeExpected.toLocaleString()}
+                    {feeValue(`Rs. ${totalFeeExpected.toLocaleString()}`)}
                   </strong>
                 </div>
                 <div className="p-3.5 rounded-lg bg-green-50/70 border border-green-200 flex justify-between items-center gap-3">
@@ -501,7 +562,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     Total Fee Collected
                   </span>
                   <strong className="text-sm font-semibold text-[#16A34A] tabular-nums whitespace-nowrap">
-                    Rs. {totalFeeCollected.toLocaleString()}
+                    {feeValue(`Rs. ${totalFeeCollected.toLocaleString()}`)}
                   </strong>
                 </div>
                 <div className="p-3.5 rounded-lg bg-red-50/70 border border-red-200 flex justify-between items-center gap-3">
@@ -509,20 +570,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     Pending Fee Balance
                   </span>
                   <strong className="text-sm font-semibold text-[#DC2626] tabular-nums whitespace-nowrap">
-                    Rs. {totalFeePending.toLocaleString()}
+                    {feeValue(`Rs. ${totalFeePending.toLocaleString()}`)}
                   </strong>
                 </div>
               </div>
               <div className="pt-2">
                 <div className="flex justify-between text-xs font-medium mb-1.5">
                   <span className="text-[#64748B]">Collection Rate</span>
-                  <span className="text-[#16A34A] tabular-nums">{feeRate}% Collected</span>
+                  <span className="text-[#16A34A] tabular-nums">{feeValue(`${feeRate}% Collected`)}</span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
-                  <div
-                    className="h-full bg-[#16A34A] rounded-full transition-all"
-                    style={{ width: `${Math.min(100, feeRate)}%` }}
-                  ></div>
+                  {feeSummaryStatus === "loading" ? (
+                    <div className="h-full w-1/3 bg-slate-300 rounded-full animate-pulse" />
+                  ) : feeSummaryStatus === "ready" ? (
+                    <div
+                      className="h-full bg-[#16A34A] rounded-full transition-all"
+                      style={{ width: `${Math.min(100, feeRate)}%` }}
+                    />
+                  ) : null}
                 </div>
               </div>
             </div>
