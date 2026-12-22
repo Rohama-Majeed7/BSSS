@@ -106,6 +106,13 @@ export async function recordFeePayment(
   return await api.post<FeePaymentResponse>("/api/fees", data);
 }
 
+/** Check for missing current and missed months before displaying fee totals. */
+export async function ensureCurrentFees() {
+  return api.post<{ ok: boolean; generatedCount: number; currentBillingMonth: string }>(
+    "/api/fees/generate", { ensureCurrent: true }
+  );
+}
+
 /**
  * Trigger idempotent monthly fee generation for a specific or current month.
  */

@@ -8,7 +8,6 @@ import { getCachedSchoolSetting } from "@/lib/settings-cache";
 import {
   fetchFlatFeeLedgers,
   fetchFlatFeeSummaries,
-  maybeEnsureCurrentMonthFees,
   mergeFeeLedgersOntoStudents,
   mergeFeeSummariesOntoStudents,
 } from "@/lib/fees";
@@ -49,14 +48,8 @@ const STUDENT_LIST_SELECT = {
 } as const;
 
 const DASHBOARD_STUDENT_SELECT = {
-  id: true,
-  class: true,
-  dob: true,
-  status: true,
-  fee: true,
-  adj: true,
-  paid: true,
-  advanceBalance: true,
+  id: true, admNo: true, name: true, class: true, dob: true, status: true,
+  fee: true, adj: true, paid: true, advanceBalance: true,
 } as const;
 
 const TEACHER_LIST_SELECT = {
@@ -78,10 +71,7 @@ const TEACHER_LIST_SELECT = {
 } as const;
 
 const DASHBOARD_TEACHER_SELECT = {
-  att: true,
-  basic: true,
-  allowance: true,
-  deduction: true,
+  id: true, att: true, basic: true, allowance: true, deduction: true,
 } as const;
 
 export async function GET(req: Request) {
@@ -95,20 +85,16 @@ export async function GET(req: Request) {
     }
 
     const { searchParams } = new URL(req.url);
-    const module = (searchParams.get("module") || "all").toLowerCase().trim();
+    const module = (searchParams.get("module") || "dashboard").toLowerCase().trim();
     const skipStudents = searchParams.get("skipStudents") === "1";
     const skipTeachers = searchParams.get("skipTeachers") === "1";
     const skipFeeSummary = searchParams.get("skipFeeSummary") === "1";
     const withSettingParam = searchParams.get("withSetting");
     const attendanceScopeParam = searchParams.get("attendanceScope");
 
-    // Keep month generation out of dashboard startup; its fee summaries load afterward.
-    const feeGeneration =
-      module === "all" || module === "fees"
-        ? await maybeEnsureCurrentMonthFees()
-        : { generatedCount: 0, currentBillingMonth: "" };
+    // Init is read-only. Fee generation uses the dedicated endpoint.
+    const feeGeneration = { generatedCount: 0, currentBillingMonth: "" };
 
-    // ── Determine which collections this module actually needs ──────────────
     const needsStudents =
       !skipStudents &&
       (module === "all" ||
@@ -121,7 +107,7 @@ export async function GET(req: Request) {
     const needsAttendance =
       module === "all" || ["attendance", "dashboard", "excelhub"].includes(module);
     const attendanceScope =
-      attendanceScopeParam || (module === "dashboard" ? "today" : "all");
+      attendanceScopeParam || (module === "dashboard" || module === "attendance" ? "today" : "all");
     const todayISO = new Date().toISOString().split("T")[0];
 
     const needsSetting =
@@ -133,9 +119,9 @@ export async function GET(req: Request) {
 
     const feeDepth: "full" | "summary" | "none" = !needsStudents || skipFeeSummary
       ? "none"
-      : module === "fees" || module === "excelhub" || module === "all"
+      : module === "all"
         ? "full"
-        : module === "dashboard" || module === "students"
+        : ["dashboard", "students", "fees", "excelhub"].includes(module)
           ? "summary"
           : "none";
 
@@ -243,6 +229,11 @@ export async function GET(req: Request) {
     }
 
     // ── Build attendance map ───────────────────────────────────────────────
+    // The dashboard uses totals only. Detailed months load in the fee modules.
+    if (module === "dashboard") {
+      enrichedStudents = enrichedStudents.map(({ monthlyFees, feePayments, ...student }: any) => student);
+    }
+
     let attendanceMap: Record<string, Record<string, string>> | undefined = undefined;
     if (needsAttendance) {
       attendanceMap = {};

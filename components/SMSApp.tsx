@@ -52,7 +52,8 @@ import {
 } from "@/components/docs/MasterRegisters";
 import {
   getDashboardData,
-  getDashboardFeeSummaries,
+  ensureCurrentFees,
+  getAttendance,
   saveStudent,
   deleteStudent,
   saveAttendance,
@@ -168,7 +169,9 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     | "setting";
   const loadedCollections = React.useRef<Set<LoadedCollection>>(new Set());
   const inFlightLoads = React.useRef<Map<string, Promise<void>>>(new Map());
-  const dashboardFeeSummaryLoad = React.useRef<Promise<void> | null>(null);
+  const ensuredMonth = React.useRef("");
+  const ensuringMonth = React.useRef<{ key: string; promise: Promise<void> } | null>(null);
+  const attendanceLoads = React.useRef(new Map<string, Promise<Record<string, string>>>());
   const latestDataRef = React.useRef({
     students,
     teachers,
@@ -207,7 +210,10 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
    */
   const mergeData = (data: any, module: InitModule) => {
     if (data.students !== undefined) {
-      const nextStudents = Array.isArray(data.students) ? data.students : [];
+      const previous = new Map(latestDataRef.current.students.map((s: any) => [s.id, s]));
+      const nextStudents = Array.isArray(data.students)
+        ? data.students.map((s: any) => ({ ...previous.get(s.id), ...s }))
+        : [];
       latestDataRef.current.students = nextStudents;
       setStudents(nextStudents);
       if (module === "dashboard") {
@@ -219,12 +225,15 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
         loadedCollections.current.add("studentsSummary");
         loadedCollections.current.add("studentsDashboard");
       }
-      if (module === "fees" || module === "excelhub" || module === "all") {
+      if (module === "all") {
         loadedCollections.current.add("studentsFull");
       }
     }
     if (data.teachers !== undefined) {
-      const nextTeachers = Array.isArray(data.teachers) ? data.teachers : [];
+      const previous = new Map(latestDataRef.current.teachers.map((t: any) => [t.id, t]));
+      const nextTeachers = Array.isArray(data.teachers)
+        ? data.teachers.map((t: any) => module === "dashboard" ? { ...previous.get(t.id), ...t } : t)
+        : [];
       latestDataRef.current.teachers = nextTeachers;
       setTeachers(nextTeachers);
       loadedCollections.current.add(
@@ -239,7 +248,12 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     }
     if (data.attendanceMap !== undefined && typeof data.attendanceMap === "object") {
       if (data.attendanceScope === "today") {
-        const mergedAtt = { ...latestDataRef.current.attendanceMap, ...data.attendanceMap };
+        const today = new Date().toISOString().slice(0, 10);
+        const mergedAtt = {
+          ...latestDataRef.current.attendanceMap,
+          [today]: data.attendanceMap[today] || {},
+          ...data.attendanceMap,
+        };
         latestDataRef.current.attendanceMap = mergedAtt;
         setAttendanceMap(mergedAtt);
         loadedCollections.current.add("attendanceToday");
@@ -261,60 +275,35 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     }
   };
 
-  const loadDashboardFeeSummaries = (
-    dashboardStudents: Array<{
-      id: number;
-      fee: number;
-      adj?: number;
-      paid?: number;
-      advanceBalance?: number;
-    }>
-  ) => {
-    if (dashboardFeeSummaryLoad.current) {
-      return dashboardFeeSummaryLoad.current;
+  const ensureFeesForMonth = () => {
+    const now = new Date();
+    const key = now.getFullYear() + "-" + (now.getMonth() + 1);
+    if (ensuredMonth.current === key) return Promise.resolve();
+    if (ensuringMonth.current?.key === key) return ensuringMonth.current.promise;
+    const promise = ensureCurrentFees().then(() => {
+      ensuredMonth.current = key;
+    }).finally(() => {
+      if (ensuringMonth.current?.key === key) ensuringMonth.current = null;
+    });
+    ensuringMonth.current = { key, promise };
+    return promise;
+  };
+
+  const loadAttendanceDate = (date: string): Promise<Record<string, string>> => {
+    if (Object.prototype.hasOwnProperty.call(latestDataRef.current.attendanceMap, date)) {
+      return Promise.resolve(latestDataRef.current.attendanceMap[date]);
     }
-
-    if (dashboardStudents.length === 0) {
-      setDashboardFeeSummaryStatus("ready");
-      return Promise.resolve();
-    }
-
-    setDashboardFeeSummaryStatus("loading");
-    const request = (async () => {
-      try {
-        const summaries = await getDashboardFeeSummaries(
-          dashboardStudents.map((student) => ({
-            id: student.id,
-            fee: Number(student.fee || 0),
-            adj: Number(student.adj || 0),
-            paid: Number(student.paid || 0),
-            advanceBalance: Number(student.advanceBalance || 0),
-          }))
-        );
-        const summaryById = new Map(summaries.map((summary) => [summary.id, summary]));
-        const nextStudents = latestDataRef.current.students.map((student: any) => {
-          const summary = summaryById.get(student.id);
-          return summary
-            ? { ...student, monthlyFees: summary.monthlyFees, feeSummary: summary.feeSummary }
-            : student;
-        });
-        latestDataRef.current.students = nextStudents;
-        setStudents(nextStudents);
-        setDashboardFeeSummaryStatus("ready");
-      } catch (err: any) {
-        setDashboardFeeSummaryStatus("error");
-        showToast(
-          `Could not load dashboard fee summaries: ${
-            err.message || "Please try again."
-          }`,
-          "error"
-        );
-      } finally {
-        dashboardFeeSummaryLoad.current = null;
-      }
-    })();
-
-    dashboardFeeSummaryLoad.current = request;
+    if (loadedCollections.current.has("attendanceFull")) return Promise.resolve({});
+    const pending = attendanceLoads.current.get(date);
+    if (pending) return pending;
+    const request = getAttendance(date).then((records) => {
+      const map: Record<string, string> = {};
+      for (const record of records) map[String(record.studentId)] = record.status;
+      latestDataRef.current.attendanceMap = { ...latestDataRef.current.attendanceMap, [date]: map };
+      setAttendanceMap(prev => ({ ...prev, [date]: map }));
+      return map;
+    }).finally(() => attendanceLoads.current.delete(date));
+    attendanceLoads.current.set(date, request);
     return request;
   };
 
@@ -324,16 +313,16 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
    */
   const loadModule = async (module: InitModule, force = false, showErrorToast = true) => {
     const loaded = loadedCollections.current;
-    const needsStudentsFull = module === "fees" || module === "excelhub" || module === "all";
-    const needsStudentsSummary = module === "dashboard" || module === "students";
+    const needsStudentsFull = module === "all";
+    const needsStudentsSummary = ["dashboard", "students", "fees", "excelhub"].includes(module);
     const needsStudentsAny =
       needsStudentsFull ||
       needsStudentsSummary ||
       ["attendance", "results", "idcards", "slc"].includes(module);
     const needsTeachers = ["dashboard", "staff", "idcards", "excelhub", "all"].includes(module);
     const needsExams = ["results", "excelhub", "all"].includes(module);
-    const needsAttFull = ["attendance", "excelhub", "all"].includes(module);
-    const needsAttToday = module === "dashboard";
+    const needsAttFull = ["excelhub", "all"].includes(module);
+    const needsAttToday = module === "dashboard" || module === "attendance";
     const needsSetting = !loaded.has("setting");
 
     const hasRequiredStudents = !needsStudentsAny
@@ -357,7 +346,12 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
         ? loaded.has("attendanceToday")
         : true;
 
-    if (!force && hasRequiredStudents && hasRequiredTeachers && hasRequiredExams && hasRequiredAtt && !needsSetting) {
+    const now = new Date();
+    const monthKey = now.getFullYear() + "-" + (now.getMonth() + 1);
+    const needsMonthRefresh = (module === "dashboard" || module === "fees" || module === "all") &&
+      ensuredMonth.current !== monthKey;
+
+    if (!force && !needsMonthRefresh && hasRequiredStudents && hasRequiredTeachers && hasRequiredExams && hasRequiredAtt && !needsSetting) {
       setLoadingModules((current) => ({ ...current, [module]: false }));
       if (module === "dashboard") {
         setIsDashboardLoading(false);
@@ -367,7 +361,7 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     }
 
     setLoadingModules((current) => ({ ...current, [module]: true }));
-    const skipStudents = !force && hasRequiredStudents;
+    const skipStudents = !force && !needsMonthRefresh && hasRequiredStudents;
     const skipTeachers = !force && hasRequiredTeachers;
     const withSetting = force ? module === "all" || needsSetting : needsSetting;
     const dedupKey = `${module}|${skipStudents ? 1 : 0}|${skipTeachers ? 1 : 0}|${withSetting ? 1 : 0}|${force ? 1 : 0}`;
@@ -385,22 +379,27 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
         }
       }
       try {
+        let feeCheckFailed = false;
+        if (module === "dashboard" || module === "fees" || module === "all") {
+          try {
+            await ensureFeesForMonth();
+          } catch (err) {
+            if (module !== "dashboard") throw err;
+            feeCheckFailed = true;
+          }
+        }
         const data = await getDashboardData(module, {
           skipStudents,
           skipTeachers,
-          skipFeeSummary: module === "dashboard",
+          skipFeeSummary: false,
           withSetting,
-          attendanceScope: module === "dashboard" ? "today" : "all",
+          attendanceScope: module === "dashboard" || module === "attendance" ? "today" : "all",
         });
         setIsDbConnected(true);
         mergeData(data, module);
         if (module === "dashboard") {
           setIsDashboardLoading(false);
-          if (Array.isArray(data.students)) {
-            void loadDashboardFeeSummaries(data.students);
-          } else if (loaded.has("studentsSummary")) {
-            setDashboardFeeSummaryStatus("ready");
-          }
+          setDashboardFeeSummaryStatus(feeCheckFailed ? "error" : "ready");
         }
       } catch (err: any) {
         setIsDbConnected(false);
@@ -846,16 +845,18 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
   };
 
   // Master Registers printing handlers
-  const handlePrintStudentRegister = () => {
-    triggerA4Print(buildStudentRegisterHTML(students));
+  const handlePrintStudentRegister = async () => {
+    await loadModule("students");
+    triggerA4Print(buildStudentRegisterHTML(latestDataRef.current.students));
   };
 
-  const handlePrintFeeRegister = (filters?: {
+  const handlePrintFeeRegister = async (filters?: {
     billingMonth?: string;
     classFilter?: string;
     statusFilter?: string;
   }) => {
-    triggerA4Print(buildFeeRegisterHTML(students, filters));
+    await loadModule("fees");
+    triggerA4Print(buildFeeRegisterHTML(latestDataRef.current.students, filters));
   };
 
   const handlePrintAttendanceSheet = (filters?: { date?: string; classFilter?: string }) => {
@@ -872,8 +873,10 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
     triggerA4Print(buildPayrollRegisterHTML(teachers));
   };
 
-  const handlePrintExecutiveSummary = () => {
-    triggerA4Print(buildExecutiveSummaryHTML(students, teachers));
+  const handlePrintExecutiveSummary = async () => {
+    await loadModule("students");
+    await loadModule("staff");
+    triggerA4Print(buildExecutiveSummaryHTML(latestDataRef.current.students, latestDataRef.current.teachers));
   };
 
   // Excel and JSON backup (ensure all collections are loaded if invoked before visiting every tab)
@@ -885,7 +888,7 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
   };
 
   const handleExportJSON = async () => {
-    await loadModule("excelhub", false, false);
+    await loadModule("all", false, false);
     const cur = latestDataRef.current;
     const data = {
       version: 8,
@@ -1041,6 +1044,7 @@ export default function SMSApp({ initialTab, initialSearchParams }: SMSAppProps)
               students={students}
               attendanceMap={attendanceMap}
               onSaveAttendance={handleSaveAttendance}
+              onLoadDate={loadAttendanceDate}
               onPrintSheet={handlePrintAttendanceSheet}
               onShowToast={showToast}
             />

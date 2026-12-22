@@ -78,16 +78,14 @@ export interface DashboardFeeSummary {
 
 /**
  * Fetch application data for the given module from the database.
- * Passing module="all" (the default) returns every collection.
+ * Passing module="all" explicitly returns every collection.
  */
 export async function getDashboardData(
   module: InitModule = "all",
   options?: GetDashboardDataOptions
 ): Promise<DashboardData & { attendanceScope?: "today" | "all" }> {
   const params = new URLSearchParams();
-  if (module && module !== "all") {
-    params.set("module", module);
-  }
+  params.set("module", module);
   if (options?.skipStudents) params.set("skipStudents", "1");
   if (options?.skipTeachers) params.set("skipTeachers", "1");
   if (options?.skipFeeSummary) params.set("skipFeeSummary", "1");

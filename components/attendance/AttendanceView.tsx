@@ -9,6 +9,7 @@ import { formatClassLabel, buildWhatsAppURL, getNameInitials } from "@/lib/utils
 interface AttendanceViewProps {
   students: any[];
   attendanceMap: Record<string, Record<string, string>>;
+  onLoadDate: (date: string) => Promise<Record<string, string>>;
   onSaveAttendance: (date: string, mapForDate: Record<string, string>) => void;
   onPrintSheet: (filters?: { date?: string; classFilter?: string }) => void;
   onShowToast: (msg: string) => void;
@@ -17,6 +18,7 @@ interface AttendanceViewProps {
 export const AttendanceView: React.FC<AttendanceViewProps> = ({
   students,
   attendanceMap,
+  onLoadDate,
   onSaveAttendance,
   onPrintSheet,
   onShowToast,
@@ -28,18 +30,33 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     attendanceMap[todayISO] || {}
   );
 
-  const handleDateChange = (newDate: string) => {
+  const [readyDate, setReadyDate] = useState(todayISO);
+  const dateRequest = React.useRef(0);
+  const handleDateChange = async (newDate: string) => {
+    const request = ++dateRequest.current;
     setDate(newDate);
-    setLocalDateMap(attendanceMap[newDate] || {});
+    setReadyDate("");
+    setLocalDateMap({});
+    if (!newDate) return;
+    try {
+      const records = await onLoadDate(newDate);
+      if (request !== dateRequest.current) return;
+      setLocalDateMap(records);
+      setReadyDate(newDate);
+    } catch {
+      if (request === dateRequest.current) onShowToast("Could not load attendance for this date.");
+    }
   };
 
   const handleSetStatus = (stuId: number, status: string) => {
+    if (readyDate !== date) return;
     const next = { ...localDateMap, [stuId]: status };
     setLocalDateMap(next);
     onSaveAttendance(date, next);
   };
 
   const handleMarkAll = (status: string) => {
+    if (readyDate !== date) return;
     const next = { ...localDateMap };
     activeStudents.forEach((s) => {
       next[s.id] = status;
@@ -112,7 +129,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              onSaveAttendance(date, localDateMap);
+              if (readyDate === date) onSaveAttendance(date, localDateMap);
               onShowToast("Daily attendance saved!");
             }}
             className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-medium text-xs shadow-xs transition w-full sm:w-auto touch-manipulation"

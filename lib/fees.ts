@@ -466,49 +466,36 @@ export async function ensureCurrentMonthFees(now: Date = new Date()): Promise<{
   };
 }
 
-// ── In-process cache: skip DB checks once current month is confirmed generated ──
-let _ensuredMonth: string | null = null; // "YYYY-MM"
+// Coalesce concurrent checks in this process. The database unique constraint
+// remains the authority across processes.
+let pendingMonthCheck: { key: string; promise: ReturnType<typeof ensureCurrentMonthFees> } | null = null;
 
-/**
- * Lightweight wrapper around ensureCurrentMonthFees:
- * 1. Returns immediately (0 DB queries) if current month was already verified in this process.
- * 2. On cold start or new month, runs ONE lightweight indexed existence check for missing active students.
- * 3. Only runs multi-month generation + inserts if at least one eligible active student is actually missing curMonth.
- */
 export async function maybeEnsureCurrentMonthFees(now: Date = new Date()): Promise<{
   generatedCount: number;
   currentBillingMonth: string;
 }> {
   const { year, month, billingMonth: currentBillingMonth } = getCurrentYearMonth(now);
-  const key = `${year}-${String(month).padStart(2, "0")}`;
+  const key = year + "-" + month;
+  if (pendingMonthCheck?.key === key) return pendingMonthCheck.promise;
 
-  if (_ensuredMonth === key) {
-    return { generatedCount: 0, currentBillingMonth };
+  const promise = (async () => {
+    const missing = await prisma.$queryRaw<Array<{ id: number; admDate: string }>>
+      `SELECT s.id, s."admDate" FROM "Student" s
+        WHERE s.status = 'Active' AND NOT EXISTS (
+          SELECT 1 FROM "MonthlyFee" mf
+          WHERE mf."studentId" = s.id AND mf.year = ${year} AND mf.month = ${month}
+        )`;
+    if (!missing.some(s => isEligibleForMonthByAdmDate(s.admDate, year, month))) {
+      return { generatedCount: 0, currentBillingMonth };
+    }
+    return ensureCurrentMonthFees(now);
+  })();
+  pendingMonthCheck = { key, promise };
+  try {
+    return await promise;
+  } finally {
+    if (pendingMonthCheck?.promise === promise) pendingMonthCheck = null;
   }
-
-  // Single lightweight query: find active students missing current (year, month) fee row
-  const missing = await prisma.$queryRaw<Array<{ id: number; admDate: string }>>`
-    SELECT s.id, s."admDate"
-    FROM "Student" s
-    WHERE s.status = 'Active'
-      AND NOT EXISTS (
-        SELECT 1 FROM "MonthlyFee" mf
-        WHERE mf."studentId" = s.id AND mf.year = ${year} AND mf.month = ${month}
-      )
-  `;
-
-  const eligibleMissing = missing.filter((s) =>
-    isEligibleForMonthByAdmDate(s.admDate, year, month)
-  );
-
-  if (eligibleMissing.length === 0) {
-    _ensuredMonth = key;
-    return { generatedCount: 0, currentBillingMonth };
-  }
-
-  const result = await ensureCurrentMonthFees(now);
-  _ensuredMonth = key;
-  return result;
 }
 
 /**
@@ -996,7 +983,7 @@ export async function getStudentFeeLedger(studentId: number): Promise<{
 
 export async function fetchFlatFeeSummaries(studentIds?: number[]) {
   const whereStudent =
-    studentIds && studentIds.length > 0 ? { studentId: { in: studentIds } } : {};
+    studentIds !== undefined ? { studentId: { in: studentIds } } : {};
   const [allMonthlyFees, paymentAggs] = await Promise.all([
     prisma.monthlyFee.findMany({
       where: whereStudent,
@@ -1004,8 +991,8 @@ export async function fetchFlatFeeSummaries(studentIds?: number[]) {
       select: MONTHLY_FEE_FLAT_SELECT,
     }),
     prisma.feePayment.groupBy({
-      by: ["studentId"],
-      where: { ...whereStudent, isLegacySuperseded: false },
+      by: ["studentId", "isLegacySuperseded"],
+      where: whereStudent,
       _sum: { amount: true, creditAmount: true },
       _count: { _all: true },
     }),
@@ -1025,11 +1012,13 @@ export function mergeFeeSummariesOntoStudents<
 
   const aggByStudent = new Map<number, { amount: number; creditAmount: number; count: number }>();
   for (const row of paymentAggs) {
-    aggByStudent.set(row.studentId, {
-      amount: Number(row._sum.amount || 0),
-      creditAmount: Number(row._sum.creditAmount || 0),
-      count: Number(row._count._all || 0),
-    });
+    const agg = aggByStudent.get(row.studentId) || { amount: 0, creditAmount: 0, count: 0 };
+    agg.count += Number(row._count._all || 0);
+    if (!row.isLegacySuperseded) {
+      agg.amount += Number(row._sum.amount || 0);
+      agg.creditAmount += Number(row._sum.creditAmount || 0);
+    }
+    aggByStudent.set(row.studentId, agg);
   }
 
   return students.map((s) => {
@@ -1074,7 +1063,7 @@ export async function attachFeeSummariesToStudents<
 
 export async function fetchFlatFeeLedgers(studentIds?: number[]) {
   const whereStudent =
-    studentIds && studentIds.length > 0 ? { studentId: { in: studentIds } } : {};
+    studentIds !== undefined ? { studentId: { in: studentIds } } : {};
   const [allMonthlyFees, allPayments, allAllocations] = await Promise.all([
     prisma.monthlyFee.findMany({
       where: whereStudent,

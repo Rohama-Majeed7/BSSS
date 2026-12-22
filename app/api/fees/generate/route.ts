@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { handlePrismaError, logApiError } from "@/lib/prismaError";
 import { getCurrentYearMonth, parseBillingMonth } from "@/lib/fee-calc";
-import { ensureMonthlyFeesForMonth } from "@/lib/fees";
+import { ensureMonthlyFeesForMonth, maybeEnsureCurrentMonthFees } from "@/lib/fees";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +15,10 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json().catch(() => ({}));
+    if (body?.ensureCurrent === true) {
+      const result = await maybeEnsureCurrentMonthFees();
+      return NextResponse.json({ ok: true, ...result });
+    }
     let year: number | undefined = body?.year !== undefined ? Number(body.year) : undefined;
     let month: number | undefined = body?.month !== undefined ? Number(body.month) : undefined;
 

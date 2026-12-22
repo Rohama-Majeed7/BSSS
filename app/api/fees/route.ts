@@ -7,6 +7,8 @@ import { getStudentPhotoUrl } from "@/lib/storage";
 import {
   attachFeeLedgersToStudents,
   fetchFlatFeeLedgers,
+  fetchFlatFeeSummaries,
+  mergeFeeSummariesOntoStudents,
   maybeEnsureCurrentMonthFees,
   mergeFeeLedgersOntoStudents,
   getStudentFeeLedger,
@@ -87,6 +89,62 @@ export async function GET(req: Request) {
     const limit = Math.min(250, Math.max(1, Number(limitParam || 250) || 250));
 
     const feeGeneration = await maybeEnsureCurrentMonthFees();
+
+    // Pagination applies to payments. Only load students represented on this page.
+    if (hasPagination) {
+      const where = {
+        isLegacySuperseded: false,
+        ...(classFilter || statusFilter ? {
+          student: {
+            ...(classFilter ? { class: classFilter } : {}),
+            ...(statusFilter ? { status: statusFilter } : {}),
+          },
+        } : {}),
+      };
+      const [payments, total] = await Promise.all([
+        prisma.feePayment.findMany({
+          where,
+          orderBy: [{ payDate: "desc" }, { id: "desc" }],
+          skip: (page - 1) * limit,
+          take: limit,
+          include: {
+            student: { select: { name: true, admNo: true, class: true, father: true } },
+            allocations: {
+              orderBy: { id: "asc" },
+              include: { monthlyFee: { select: {
+                id: true, year: true, month: true, billingMonth: true, status: true,
+              } } },
+            },
+          },
+        }),
+        prisma.feePayment.count({ where }),
+      ]);
+      const ids = Array.from(new Set(payments.map(p => p.studentId)));
+      const students = ids.length ? await prisma.student.findMany({
+        where: { id: { in: ids } }, select: STUDENT_FEE_LIST_SELECT, orderBy: { id: "desc" },
+      }) : [];
+      const summaries = await fetchFlatFeeSummaries(ids);
+      const withPhotos = await Promise.all(students.map(async s => ({
+        ...s, photoUrl: await getStudentPhotoUrl(s.photo),
+      })));
+      const enriched = mergeFeeSummariesOntoStudents(
+        withPhotos, summaries.allMonthlyFees, summaries.paymentAggs
+      );
+      const byStudent = new Map<number, typeof payments>();
+      for (const payment of payments) {
+        const list = byStudent.get(payment.studentId) || [];
+        list.push(payment);
+        byStudent.set(payment.studentId, list);
+      }
+      return NextResponse.json({
+        ok: true, feeGeneration, payments,
+        students: enriched.map(s => ({ ...s, feePayments: byStudent.get(s.id) || [] })),
+        pagination: {
+          page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)),
+          hasMore: page * limit < total,
+        },
+      });
+    }
 
     // Filtered student subset vs full batch (single parallel roundtrip, zero duplicate queries)
     const studentWhere: any = {};

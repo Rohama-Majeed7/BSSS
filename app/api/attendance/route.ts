@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { handlePrismaError, logApiError } from "@/lib/prismaError";
 
@@ -81,17 +82,27 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "No attendance records to save." }, { status: 400 });
     }
 
-    const ops = entries.map(([studentIdStr, status]) => {
-      const studentId = Number(studentIdStr);
-      return prisma.studentAttendance.upsert({
-        where: { studentId_date: { studentId, date } },
-        update: { status: String(status) },
-        create: { studentId, date, status: String(status) },
-      });
-    });
+    const rows = entries.map(([studentId, status]) => ({
+      studentId: Number(studentId), status: String(status),
+    }));
+    if (rows.some(row => !Number.isSafeInteger(row.studentId))) {
+      return NextResponse.json({ ok: false, error: "Invalid student ID." }, { status: 400 });
+    }
 
-    await prisma.$transaction(ops);
-    return NextResponse.json({ ok: true, count: ops.length });
+    // Batch the upserts while keeping the entire attendance save atomic.
+    await prisma.$transaction(async tx => {
+      for (let offset = 0; offset < rows.length; offset += 1000) {
+        const values = rows.slice(offset, offset + 1000).map(row =>
+          Prisma.sql`(${row.studentId}, ${date}, ${row.status})`
+        );
+        await tx.$executeRaw(Prisma.sql`
+          INSERT INTO "StudentAttendance" ("studentId", "date", "status")
+          VALUES ${Prisma.join(values)}
+          ON CONFLICT ("studentId", "date") DO UPDATE SET "status" = EXCLUDED."status"
+        `);
+      }
+    });
+    return NextResponse.json({ ok: true, count: rows.length });
   } catch (err: any) {
     logApiError("POST /api/attendance", err);
     const { message, status } = handlePrismaError(err, "save attendance");
